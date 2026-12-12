@@ -9,9 +9,18 @@ serviceAccount:
   name: ""
 rbac:
   create: true
-  clusterWide: true
+  # Opt in to scanning all namespaces. A specific scanner.namespace takes precedence.
+  clusterWide: false
+  updatePolicyStatus: false
 scanner:
+  # Defaults to the release namespace unless rbac.clusterWide is enabled.
   namespace: ""
+  clusterDomain: cluster.local
+  # Listing Secrets can read ALL Secrets in scope, even with a TLS field selector.
+  includeSecrets: false
+  # With clusterWide discovery, prefer a list of existing namespaces.
+  secretNamespaces: []
+  allowClusterWideSecrets: false
   scanInterval: 5m
   timeout: 8s
   maxConcurrency: 8
@@ -20,6 +29,28 @@ scanner:
   # traffic in large clusters. Enable only when that inventory is required.
   includePodEndpoints: false
   trustedCABundle: ""
+  # Trust the mounted Kubernetes CA on all TLS probes only if that is intended.
+  trustClusterCA: false
+history:
+  enabled: false
+  # Bundled database requires keys password and postgres-password.
+  # External database requires key url with sslmode=verify-full.
+  existingSecret: ""
+  external: false
+  # Defaults to <release namespace>/<release name>. Unique per cluster for a shared DB.
+  scope: ""
+  limit: 100
+  postgres:
+    image: postgres:17.12-alpine3.24
+    storageClass: ""
+    size: 5Gi
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
+      limits: {cpu: 1, memory: 512Mi}
+networkPolicy:
+  enabled: true
+  # No direct pod ingress by default. Allow trusted proxies or scrapers explicitly.
+  dashboardIngress: []
 service:
   type: ClusterIP
   port: 8080

@@ -15,15 +15,21 @@ it never fabricates endpoint evidence for work that did not run.
 `--retry-attempts` defaults to one additional attempt. Retries are limited to
 timeouts and temporary network failures, use a short cancellation-aware
 backoff, and never retry malformed targets, certificate parsing failures, or
-TLS capability results. A failed forced-hybrid handshake remains a capability
-result, not a retryable success claim.
+TLS capability results. A timeout or connection failure during a restricted offer remains unknown.
+Only specific peer rejection alerts count as negative capability evidence.
 
 Probe failures retain their diagnostic reason and include a stable
 `errorCategory` (`timeout`, `dns`, `connection-refused`, `tls-handshake`, or
 `network`). Categories make large reports sortable without adding raw traffic
 or secret material.
 
-Scheduling changes only when connections are made. Findings retain the same
-certificate, TLS version, cipher, trust, hybrid-KEX, classical-fallback, and
-TLS 1.2 evidence. Private keys, Secret values, certificate PEM, raw traffic,
-and credentials remain neither reported nor logged.
+The minimum interval is one second and runs from the end of one scan to the
+start of the next. Concurrency is limited to 1–128 workers, transient retries
+to 0–5, and individual handshake timeouts to one minute. Resource API lists
+use pages of 100 where supported. TLS Secrets request the
+[Kubernetes type selector](https://kubernetes.io/docs/concepts/overview/working-with-objects/field-selectors/).
+This reduces data read during normal operation but cannot narrow RBAC.
+
+The queue and latest JSON snapshot grow with the number of targets. Scan
+issues flag partial discovery. No raw API errors or credential material are
+copied into a report.

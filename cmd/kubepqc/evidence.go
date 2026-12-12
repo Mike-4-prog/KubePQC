@@ -17,6 +17,15 @@ func normalizedEvidence(f finding, observedAt time.Time) []evidence.Observation 
 	description := strings.Join(f.Reasons, "; ")
 
 	switch {
+	case f.Source == "service-inventory" || f.Source == "ingress-inventory":
+		asset = kubernetesAsset(strings.TrimSuffix(f.Source, "-inventory"), f.Target)
+		state, confidence = evidence.InventoryOnly, "high"
+	case strings.HasPrefix(f.Source, "endpointslice/"):
+		asset = kubernetesAsset("endpointslice", f.Source)
+		state, confidence = evidence.InventoryOnly, "medium"
+	case f.Source == "gateway":
+		asset = kubernetesAsset("gateway", f.Target)
+		state, confidence = evidence.Configured, "high"
 	case f.Source == "tls-secret":
 		asset = kubernetesAsset("secret", f.Target)
 		state, confidence = evidence.InventoryOnly, "high"
@@ -38,6 +47,12 @@ func normalizedEvidence(f finding, observedAt time.Time) []evidence.Observation 
 	case f.Source == "explicit-endpoint":
 		state, confidence = evidence.Negotiated, "high"
 	}
+	if isEligibleTLSPath(f) && f.TLSVersion == "" {
+		state, confidence = evidence.Unknown, "low"
+	}
+	if f.NegotiatedGroup != "" {
+		description = "Inspection handshake selected " + f.NegotiatedGroup
+	}
 	observations := []evidence.Observation{{
 		Asset: asset, Source: f.Source, State: state, ObservedAt: observedAt,
 		Confidence: confidence, Description: description,
@@ -45,11 +60,14 @@ func normalizedEvidence(f finding, observedAt time.Time) []evidence.Observation 
 	// A normal successful TLS connection is negotiated evidence. A successful
 	// forced hybrid handshake is a distinct advertised/capability observation;
 	// it must never be presented as ordinary traffic negotiation.
-	if f.HybridKEXSupported != nil && *f.HybridKEXSupported {
+	for _, group := range []string{f.HybridProbeGroup, f.PureKEMProbeGroup} {
+		if group == "" {
+			continue
+		}
 		observations = append(observations, evidence.Observation{
 			Asset: asset, Source: f.Source, State: evidence.Advertised,
 			ObservedAt: observedAt, Confidence: "high",
-			Description: "Forced X25519MLKEM768 handshake accepted",
+			Description: "Forced " + group + " handshake accepted",
 		})
 	}
 	return observations

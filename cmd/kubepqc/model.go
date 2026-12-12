@@ -24,11 +24,18 @@ const (
 )
 
 type finding struct {
-	Target         string         `json:"target"`
-	Source         string         `json:"source"`
-	Classification classification `json:"classification"`
-	TLSVersion     string         `json:"tlsVersion,omitempty"`
-	CipherSuite    string         `json:"cipherSuite,omitempty"`
+	Resource              evidence.Asset `json:"resource"`
+	PQC                   pqcAssessment  `json:"pqc"`
+	NegotiatedGroup       string         `json:"negotiatedGroup,omitempty"`
+	PureKEMProbeGroup     string         `json:"pureKemProbeGroup,omitempty"`
+	HybridProbeGroup      string         `json:"hybridProbeGroup,omitempty"`
+	CertificateIncomplete bool           `json:"certificateIncomplete,omitempty"`
+	ManagedReady          string         `json:"managedReady,omitempty"`
+	Target                string         `json:"target"`
+	Source                string         `json:"source"`
+	Classification        classification `json:"classification"`
+	TLSVersion            string         `json:"tlsVersion,omitempty"`
+	CipherSuite           string         `json:"cipherSuite,omitempty"`
 	// CertificateAlgorithm and CertificateBits are retained for report-schema
 	// compatibility. New consumers should use the independent public-key and
 	// signature inventory fields below.
@@ -112,11 +119,27 @@ type podPortSummary struct {
 	HasPort443 bool   `json:"hasPort443"`
 }
 
+type scanScope struct {
+	Namespace           string   `json:"namespace"`
+	IncludeSecrets      bool     `json:"includeSecrets"`
+	SecretNamespaces    []string `json:"secretNamespaces,omitempty"`
+	IncludePodEndpoints bool     `json:"includePodEndpoints"`
+	Kubernetes          bool     `json:"kubernetes"`
+	ClusterDomain       string   `json:"clusterDomain,omitempty"`
+}
+
+type namespaceScore struct {
+	Score     *int      `json:"score"`
+	Readiness readiness `json:"readiness"`
+}
 type report struct {
-	SchemaVersion      string    `json:"schemaVersion"`
-	EvidenceVersion    string    `json:"evidenceVersion"`
-	GeneratedAt        time.Time `json:"generatedAt"`
-	NISTCatalogVersion string    `json:"nistCatalogVersion"`
+	NamespaceReadiness map[string]namespaceScore `json:"namespaceReadiness"`
+	Scope              scanScope                 `json:"scope"`
+	AssessmentVersion  string                    `json:"assessmentVersion"`
+	SchemaVersion      string                    `json:"schemaVersion"`
+	EvidenceVersion    string                    `json:"evidenceVersion"`
+	GeneratedAt        time.Time                 `json:"generatedAt"`
+	NISTCatalogVersion string                    `json:"nistCatalogVersion"`
 	// Score is the Hybrid KEX readiness score for assessed, live TLS paths.
 	// It is nil when no such path was assessed; zero would incorrectly imply
 	// that a cluster with no TLS targets is known to be unready.

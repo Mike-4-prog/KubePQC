@@ -3,3 +3,8 @@ dist/
 coverage.out
 .DS_Store
 todo.txt
+
+.env*
+node_modules/
+cmd/kubepqc/ui/*
+!cmd/kubepqc/ui/README.md

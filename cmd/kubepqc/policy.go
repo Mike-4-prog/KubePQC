@@ -19,22 +19,27 @@ var pqcTransportPolicyGVR = schema.GroupVersionResource{
 // reconcilePQCTransportPolicies evaluates namespaced policies from the latest
 // scan. It intentionally publishes audit evidence only: traffic enforcement
 // needs an explicit gateway, mesh, or application-server integration.
-func reconcilePQCTransportPolicies(ctx context.Context, dynamicClient dynamic.Interface, findings []finding) {
-	if dynamicClient == nil {
-		return
-	}
-	policies, err := dynamicClient.Resource(pqcTransportPolicyGVR).List(ctx, metav1.ListOptions{})
+func reconcilePQCTransportPolicies(ctx context.Context, dynamicClient dynamic.Interface, namespace string, findings []finding, partial bool) error {
+	policies, err := dynamicClient.Resource(pqcTransportPolicyGVR).Namespace(namespace).List(ctx, metav1.ListOptions{})
 	if err != nil {
-		return // The CRD is optional and may not be installed yet.
+		return err
 	}
+	var updateErr error
 	for _, policy := range policies.Items {
 		status := evaluatePQCTransportPolicy(policy, findings, time.Now().UTC())
+		if partial {
+			status["phase"] = "Unknown"
+			status["message"] = "Service or Ingress discovery was incomplete"
+		}
 		copy := policy.DeepCopy()
 		if err := unstructured.SetNestedMap(copy.Object, status, "status"); err != nil {
 			continue
 		}
-		_, _ = dynamicClient.Resource(pqcTransportPolicyGVR).Namespace(policy.GetNamespace()).UpdateStatus(ctx, copy, metav1.UpdateOptions{})
+		if _, err := dynamicClient.Resource(pqcTransportPolicyGVR).Namespace(policy.GetNamespace()).UpdateStatus(ctx, copy, metav1.UpdateOptions{}); err != nil {
+			updateErr = err
+		}
 	}
+	return updateErr
 }
 
 func evaluatePQCTransportPolicy(policy unstructured.Unstructured, findings []finding, scannedAt time.Time) map[string]interface{} {
@@ -57,6 +62,10 @@ func evaluatePQCTransportPolicy(policy unstructured.Unstructured, findings []fin
 	}
 	checked, nonCompliant, unresolved := 0, []interface{}{}, []interface{}{}
 	for _, finding := range findings {
+		if finding.Source == "ingress-inventory" && hasPrefix(finding.Target, prefixes) {
+			unresolved = append(unresolved, finding.Target)
+			continue
+		}
 		if !hasPrefix(finding.Source, prefixes) {
 			continue
 		}
@@ -112,7 +121,7 @@ func hasPrefix(value string, prefixes []string) bool {
 func policyViolations(f finding, requireHybrid, rejectClassical, rejectTLS12 bool) []string {
 	violations := []string{}
 	if requireHybrid && !*f.HybridKEXSupported {
-		violations = append(violations, "X25519MLKEM768 is not accepted")
+		violations = append(violations, "No tested hybrid ML-KEM group was accepted")
 	}
 	if rejectClassical && *f.ClassicalKEXFallback {
 		violations = append(violations, "classical TLS 1.3 fallback is accepted")

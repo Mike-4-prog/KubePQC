@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "replicaCount": { "type": "integer", "minimum": 1 },
+    "rbac": {
+      "type": "object",
+      "properties": {
+        "create": { "type": "boolean" },
+        "clusterWide": { "type": "boolean" },
+        "updatePolicyStatus": { "type": "boolean" }
+      }
+    },
+    "scanner": {
+      "type": "object",
+      "properties": {
+        "namespace": { "type": "string", "maxLength": 63, "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$" },
+        "trustClusterCA": { "type": "boolean" },
+        "clusterDomain": { "type": "string", "minLength": 1, "maxLength": 253 },
+        "includeSecrets": { "type": "boolean" },
+        "allowClusterWideSecrets": { "type": "boolean" },
+        "secretNamespaces": {
+          "type": "array", "uniqueItems": true,
+          "items": { "type": "string", "maxLength": 63, "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" }
+        },
+        "includePodEndpoints": { "type": "boolean" }
+      }
+    },
+    "history": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "external": { "type": "boolean" },
+        "existingSecret": { "type": "string" },
+        "scope": { "type": "string", "maxLength": 256 },
+        "limit": { "type": "integer", "minimum": 1, "maximum": 10000 }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "dashboardIngress": { "type": "array", "items": { "type": "object" } }
+      }
+    }
+  }
+}

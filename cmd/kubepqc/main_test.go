@@ -42,18 +42,6 @@ func TestFirstCertificateParsesPEM(t *testing.T) {
 	}
 }
 
-func TestDashboardExplainsMLDSAEvidenceBoundary(t *testing.T) {
-	for _, text := range []string{
-		"ML-DSA verified",
-		"PQC authentication algorithm detected",
-		"Full X.509 chain trust: not assessed",
-	} {
-		if !strings.Contains(dashboardHTML, text) {
-			t.Fatalf("dashboard is missing ML-DSA evidence text %q", text)
-		}
-	}
-}
-
 func TestInspectSecretRecordsIndependentCertificateInventory(t *testing.T) {
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -147,7 +135,7 @@ func TestBuildReportAddsNormalizedEvidence(t *testing.T) {
 	hybrid, fallback, tls12 := true, false, false
 	r := buildReport([]finding{{
 		Target: "api.default.svc.cluster.local:443", Source: "service/default/api",
-		Classification: hybridRequired, HybridKEXSupported: &hybrid,
+		Classification: hybridRequired, TLSVersion: "TLS 1.3", HybridProbeGroup: "X25519MLKEM768", HybridKEXSupported: &hybrid,
 		ClassicalKEXFallback: &fallback, TLS12Fallback: &tls12,
 	}})
 	got := r.Findings[0].Evidence

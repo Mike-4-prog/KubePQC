@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"time"
 )
 
 // buildVersion is set from version.txt by the release build.
@@ -32,7 +33,8 @@ func main() {
 		curves = []tls.CurveID{tls.X25519MLKEM768}
 	}
 	server := &http.Server{
-		Addr: listen,
+		Addr:              listen,
+		ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second,
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 			_, _ = fmt.Fprintln(w, "KubePQC hybrid TLS demo")

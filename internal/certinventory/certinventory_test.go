@@ -52,9 +52,10 @@ func TestInspectClassifiesRSAAndECDSAIndependently(t *testing.T) {
 				}
 				return key
 			}(),
-			publicKey:       x509.ECDSA,
-			signatureFamily: "ecdsa",
-			signatureOID:    "1.2.840.10045.4.3.2",
+			publicKey:         x509.ECDSA,
+			signatureFamily:   "ecdsa",
+			signatureOID:      "1.2.840.10045.4.3.2",
+			wantPublicKeyBits: 256,
 		},
 	}
 
@@ -147,9 +148,9 @@ func TestSLHDSAParameterSetsAreRecognized(t *testing.T) {
 			if algorithm.Name != test.name || algorithm.Family != "slh-dsa" || algorithm.Status != Unsupported || algorithm.Recognition != Recognized || algorithm.X509ValidationSupport != X509ValidationUnsupported || len(algorithm.NISTStandards) != 1 || algorithm.NISTStandards[0].ID != "FIPS-205" {
 				t.Fatalf("algorithm = %#v", algorithm)
 			}
-			id, ok := slhDSAID(test.oid)
-			if !ok || id != test.id {
-				t.Fatalf("parameter set = %v, %t; want %v, true", id, ok, test.id)
+			profile, ok := slhDSA[test.oid.String()]
+			if !ok || profile.id != test.id || profile.prehash != "" {
+				t.Fatalf("parameter set = %v, %t; want %v, true", profile, ok, test.id)
 			}
 		})
 	}
@@ -272,6 +273,16 @@ func TestVerifyMLDSATestVectors(t *testing.T) {
 	}
 }
 
+func testValidity(t *testing.T) asn1.RawValue {
+	t.Helper()
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	der, err := asn1.Marshal(struct{ NotBefore, NotAfter time.Time }{start, start.AddDate(1, 0, 0)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return asn1.RawValue{FullBytes: der}
+}
+
 func TestInspectChainDERVerifiesMLDSACertificateChain(t *testing.T) {
 	oid := asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 17}
 	var seed [mldsa44.SeedSize]byte
@@ -283,7 +294,7 @@ func TestInspectChainDERVerifiesMLDSACertificateChain(t *testing.T) {
 		SerialNumber:     asn1.RawValue{FullBytes: []byte{2, 1, 1}},
 		Signature:        algorithmIdentifier{Algorithm: oid},
 		Issuer:           asn1.RawValue{FullBytes: []byte{0x30, 0}},
-		Validity:         asn1.RawValue{FullBytes: []byte{0x30, 0}},
+		Validity:         testValidity(t),
 		Subject:          asn1.RawValue{FullBytes: []byte{0x30, 0}},
 		SubjectPublicKey: subjectPublicKeyInfo{Algorithm: algorithmIdentifier{Algorithm: oid}, SubjectPublicKey: asn1.BitString{Bytes: pk.Bytes(), BitLength: len(pk.Bytes()) * 8}},
 	})
@@ -298,11 +309,10 @@ func TestInspectChainDERVerifiesMLDSACertificateChain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Repeating the self-signed issuer gives the leaf an explicit next chain
-	// element and exercises issuer selection without relying on Go X.509.
+	// Repeating the same certificate must not suggest an independent issuer.
 	metadata, err := InspectChainDER([][]byte{der, der})
-	if err == nil {
-		t.Fatal("expected Go X.509 incompatibility")
+	if err != nil || metadata.SignatureVerification.Issuer != "self" {
+		t.Fatalf("self-signature = %+v, error %v", metadata.SignatureVerification, err)
 	}
 	if metadata.PublicKey.Name != "ML-DSA-44" || metadata.Signature.Name != "ML-DSA-44" || metadata.SignatureVerification.Status != VerificationVerified || len(metadata.Chain) != 2 || metadata.Chain[0].SignatureVerification.Status != VerificationVerified || metadata.Chain[1].SignatureVerification.Status != VerificationVerified {
 		t.Fatalf("metadata = %#v", metadata)
@@ -323,7 +333,7 @@ func TestInspectChainDERVerifiesSLHDSACertificateChain(t *testing.T) {
 		SerialNumber:     asn1.RawValue{FullBytes: []byte{2, 1, 1}},
 		Signature:        algorithmIdentifier{Algorithm: oid},
 		Issuer:           asn1.RawValue{FullBytes: []byte{0x30, 0}},
-		Validity:         asn1.RawValue{FullBytes: []byte{0x30, 0}},
+		Validity:         testValidity(t),
 		Subject:          asn1.RawValue{FullBytes: []byte{0x30, 0}},
 		SubjectPublicKey: subjectPublicKeyInfo{Algorithm: algorithmIdentifier{Algorithm: oid}, SubjectPublicKey: asn1.BitString{Bytes: encodedPublicKey, BitLength: len(encodedPublicKey) * 8}},
 	})
@@ -339,22 +349,18 @@ func TestInspectChainDERVerifiesSLHDSACertificateChain(t *testing.T) {
 		t.Fatal(err)
 	}
 	metadata, err := InspectChainDER([][]byte{der, der})
-	if err == nil {
-		t.Fatal("expected Go X.509 incompatibility")
+	if err != nil {
+		t.Fatal(err)
 	}
 	if metadata.PublicKey.Name != "SLH-DSA-SHA2-128f" || metadata.Signature.Name != "SLH-DSA-SHA2-128f" || metadata.SignatureVerification.Status != VerificationVerified || len(metadata.Chain) != 2 || metadata.Chain[0].SignatureVerification.Status != VerificationVerified || metadata.Chain[1].SignatureVerification.Status != VerificationVerified {
 		t.Fatalf("metadata = %#v", metadata)
 	}
 }
 
-func TestKnownPostQuantumOIDBecomesSupportedWhenParserRecognizesIt(t *testing.T) {
-	// The current standard library has no ML-DSA X.509 enum. Supplying a
-	// non-unknown enum models the future parser contract and protects the
-	// data-table path from permanently reporting a supported algorithm as
-	// unsupported.
+func TestUnrelatedX509EnumCannotClaimMLDSASupport(t *testing.T) {
 	oid := asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 17}
 	algorithm := classifySignature(x509.SHA256WithRSA, oid)
-	if algorithm.Name != "ML-DSA-44" || algorithm.Status != PostQuantum || algorithm.Recognition != Recognized || algorithm.X509ValidationSupport != X509ValidationSupported || algorithm.Family != "ml-dsa" {
+	if algorithm.Name != "ML-DSA-44" || algorithm.Status != Unsupported || algorithm.Recognition != Recognized || algorithm.X509ValidationSupport != X509ValidationUnsupported || algorithm.Family != "ml-dsa" {
 		t.Fatalf("algorithm = %#v", algorithm)
 	}
 }

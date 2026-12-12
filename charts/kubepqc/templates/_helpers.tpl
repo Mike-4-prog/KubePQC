@@ -14,3 +14,23 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" }}
 {{- define "kubepqc.serviceAccountName" -}}
 {{- if .Values.serviceAccount.create }}{{ default (include "kubepqc.fullname" .) .Values.serviceAccount.name }}{{ else }}{{ required "serviceAccount.name is required when serviceAccount.create=false" .Values.serviceAccount.name }}{{ end }}
 {{- end }}
+{{- define "kubepqc.namespace" -}}
+{{- if .Values.scanner.namespace -}}
+{{- .Values.scanner.namespace -}}
+{{- else if not .Values.rbac.clusterWide -}}
+{{- .Release.Namespace -}}
+{{- end -}}
+{{- end }}
+{{- define "kubepqc.postgresName" -}}
+{{- printf "%s-postgres" (include "kubepqc.fullname" . | trunc 54 | trimSuffix "-") -}}
+{{- end }}
+{{- define "kubepqc.postgresSelector" -}}
+app.kubernetes.io/name: postgresql
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/component: history
+{{- end }}
+{{- define "kubepqc.scannerSelector" -}}
+app.kubernetes.io/name: {{ include "kubepqc.name" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/component: scanner
+{{- end }}

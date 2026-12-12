@@ -1,40 +1,59 @@
-# Minikube integration validation
+# Minikube certificate inventory validation
 
-This directory contains every Kubernetes workload used to validate KubePQC
-locally. They are test fixtures, not chart templates or production deployment
-assets. The chart in `charts/kubepqc` remains the supported installation
-method.
-
-## Safety boundary
-
-These fixtures are for the `minikube` context only. The validation script
-checks the active context before every Kubernetes call and always passes
-`--context=minikube`. It never changes contexts.
-
-## Fixtures
-
-- `fixtures/scanner-dashboard.yaml`: a local scanner dashboard deployment.
-- `fixtures/tls-demo.yaml`: conventional internal TLS endpoint.
-- `fixtures/hybrid-tls-demo.yaml`: TLS 1.3 endpoint requiring
-  `X25519MLKEM768`; expected result is `Hybrid-Required`, not fully
-  PQC-authenticated, because its certificate remains classical.
-- `certfixtures`: generates temporary TLS Secret data for classical, ML-DSA
-  incomplete, and mixed PQC/classical chain-inventory cases. It does not
-  create a live TLS server and never writes key material to this repository.
-
-The validation script generates the certificate-inventory Secret fixtures in a
-temporary directory. Do not commit certificates, keys, kubeconfigs, or
-generated CA files. The TLS endpoint fixtures still require their test-only
-Secrets before application.
-
-## Run when Minikube is available
+This integration test requires Bash, Go and kubectl. Run it from a checkout
+with the dashboard built as described in the [project README](../../../README.md).
+The active Kubernetes context must already be exactly `minikube`. The script
+checks that condition before each Kubernetes action, passes
+`--context=minikube` explicitly and never changes the current context.
 
 ```sh
 bash test/integration/minikube/validate.sh
 ```
 
-The script first checks API readiness, then applies the read-only scanner RBAC
-and dashboard fixture, creates only the named test TLS Secrets in
-`kubepqc-system`, and checks the scanner's JSON output. It does not install or
-modify a CNI, service mesh, cloud network configuration, or any workload
-outside `kubepqc-system`.
+The script creates a fresh `kubepqc-test-<random>-<random>` namespace and
+seven short-lived certificate fixtures. It uses the local CLI with Secret
+discovery enabled, reads the JSON report and checks the following results.
+
+| Secret | Expected observation |
+| --- | --- |
+| `classical-chain` | ECDSA leaf and issuer |
+| `pqc-incomplete` | ML-DSA identifiers discovered, issuer missing |
+| `ml-dsa` | ML-DSA-65 leaf signed by the supplied ML-DSA issuer |
+| `slh-dsa` | SLH-DSA-SHA2-128f self-signature verified |
+| `ml-kem` | ML-KEM-768 public key discovered, ML-DSA signature verified |
+| `mixed-chain` | ML-DSA leaf signed by an intermediate issued by an ECDSA root |
+| `invalid-signature` | Modified signature detected even with an intact issuer |
+
+The generator keeps signing keys in memory and writes only public certificates
+in a temporary directory. The required `tls.key` field contains a non-key
+marker and must never appear in the report. Kubernetes may warn that this
+marker cannot be parsed. The fixtures cannot serve TLS. No Secret is
+considered a trusted chain or evidence of FIPS 140-3 module validation.
+
+The test needs permission to create and delete its own namespace, create TLS
+Secrets, and read the resources needed by the scanner. It does not install a
+chart, grant a ClusterRole, start workloads or test network negotiation.
+On exit, the script requests deletion of only the namespace it created.
+If the current context has changed, cleanup stops and prints the namespace.
+
+## Offline and optional tests
+
+Run `go test ./test/integration/minikube/certfixtures` without any cluster
+to check the generated certificate chains and signature results. The
+standalone manifests in `fixtures/` are separate test resources for manual
+experiments. They are outside the automated test and are never installed by
+the chart. The TLS demo manifests require their own test credentials.
+
+## Reopen the local console on Windows
+
+For an existing Helm release named `kubepqc` in `kubepqc-system`, start a
+loopback-only tunnel from the repository root in PowerShell.
+
+```powershell
+.\test\integration\minikube\open-dashboard.ps1
+```
+
+Open [the console](http://127.0.0.1:18080/) once kubectl reports that it
+is forwarding. Keep the terminal open. Ctrl+C closes only the tunnel.
+After the target pod is replaced, run the script again. Use `-Port 18081`
+if another process is already listening on 18080. No login page is built in.
