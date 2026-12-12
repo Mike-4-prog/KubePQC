@@ -88,6 +88,10 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args:
             - --serve
+            {{- if $scanner.meshEvidenceConfigMap }}
+            - --discover
+            - --mesh-evidence=/var/run/mesh-evidence/routes.json
+            {{- end }}
             - --listen=:8080
             - --scan-interval={{ .Values.scanner.scanInterval }}
             - --timeout={{ .Values.scanner.timeout }}
@@ -147,14 +151,28 @@ spec:
             readOnlyRootFilesystem: true
             runAsNonRoot: true
             runAsUser: 65532
-          {{- if .Values.scanner.trustedCABundle }}
+          {{- if or $scanner.trustedCABundle $scanner.meshEvidenceConfigMap }}
           volumeMounts:
+            {{- if $scanner.meshEvidenceConfigMap }}
+            - name: mesh-evidence
+              mountPath: /var/run/mesh-evidence
+              readOnly: true
+            {{- end }}
+            {{- if $scanner.trustedCABundle }}
             - name: trusted-ca
               mountPath: /var/run/kubepqc
               readOnly: true
+            {{- end }}
           {{- end }}
-      {{- if or .Values.scanner.trustedCABundle $bundled }}
+      {{- if or $scanner.trustedCABundle $bundled $scanner.meshEvidenceConfigMap }}
       volumes:
+        {{- with $scanner.meshEvidenceConfigMap }}
+        - name: mesh-evidence
+          configMap:
+            name: {{ . | quote }}
+            items:
+              - {key: routes.json, path: routes.json}
+        {{- end }}
         {{- if $bundled }}
         - name: no-api-token
           emptyDir: {}

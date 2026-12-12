@@ -12,6 +12,11 @@ rbac:
   # Opt in to scanning all namespaces. A specific scanner.namespace takes precedence.
   clusterWide: false
   updatePolicyStatus: false
+# Kubernetes >= 1.30. One entry per dedicated TLS server namespace.
+# Use only digests and exact startup arguments tested to reject fallback.
+# See docs/namespace-enforcement.md before enabling. No sidecars allowed.
+admission:
+  policies: []
 scanner:
   # Defaults to the release namespace unless rbac.clusterWide is enabled.
   namespace: ""
@@ -28,6 +33,8 @@ scanner:
   # EndpointSlice TCP checks are inventory-only and can create substantial
   # traffic in large clusters. Enable only when that inventory is required.
   includePodEndpoints: false
+  # Optional local collector output in key routes.json. No collector is installed.
+  meshEvidenceConfigMap: ""
   trustedCABundle: ""
   # Trust the mounted Kubernetes CA on all TLS probes only if that is intended.
   trustClusterCA: false

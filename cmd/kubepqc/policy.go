@@ -17,8 +17,8 @@ var pqcTransportPolicyGVR = schema.GroupVersionResource{
 }
 
 // reconcilePQCTransportPolicies evaluates namespaced policies from the latest
-// scan. It intentionally publishes audit evidence only: traffic enforcement
-// needs an explicit gateway, mesh, or application-server integration.
+// scan. The scanner can write audit status only. The optional Helm admission
+// policies constrain Pod configuration independently of this snapshot.
 func reconcilePQCTransportPolicies(ctx context.Context, dynamicClient dynamic.Interface, namespace string, findings []finding, partial bool) error {
 	policies, err := dynamicClient.Resource(pqcTransportPolicyGVR).Namespace(namespace).List(ctx, metav1.ListOptions{})
 	if err != nil {
@@ -33,6 +33,7 @@ func reconcilePQCTransportPolicies(ctx context.Context, dynamicClient dynamic.In
 		}
 		copy := policy.DeepCopy()
 		if err := unstructured.SetNestedMap(copy.Object, status, "status"); err != nil {
+			updateErr = err
 			continue
 		}
 		if _, err := dynamicClient.Resource(pqcTransportPolicyGVR).Namespace(policy.GetNamespace()).UpdateStatus(ctx, copy, metav1.UpdateOptions{}); err != nil {
