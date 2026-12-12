@@ -39,7 +39,7 @@ test('actions are independent from PQC evidence and combinable with filters', ()
 })
 
 test('inventory stays outside TLS views and exposes separate mesh and port records', () => {
-  for (const source of ['gateway','service-inventory','ingress-inventory','service-mesh','endpointslice/ns/example','pod/ns/app']) {
+  for (const source of ['gateway','service-inventory','ingress-inventory','service-mesh','mesh-route','endpointslice/ns/example','pod/ns/app']) {
     const row = normalize({ source })
     assert.equal(inView(row,'tls'), false)
     assert.equal(inView(row,'discovery'), true)

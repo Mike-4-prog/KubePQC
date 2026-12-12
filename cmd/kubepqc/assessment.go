@@ -53,6 +53,19 @@ func assessPQC(f finding, now time.Time) pqcAssessment {
 	if isEligibleTLSPath(f) {
 		a.transport(f)
 	}
+	if f.Source == "mesh-route" && f.MeshRoute != nil {
+		switch {
+		case f.MeshRoute.MLKEM():
+			a.record("ml-kem", f.NegotiatedGroup, "Reported by mesh collector", "Proxy-to-proxy mTLS", "discovered")
+			a.action("Test fallback independently before relying on a required key exchange")
+		case f.NegotiatedGroup != "":
+			a.Status = "not-observed"
+			a.action("Review both proxy versions and key exchange settings, then repeat the route test")
+		default:
+			a.Status = "unknown"
+			a.action("Identify the reported TLS group before assessing this route")
+		}
+	}
 	if f.Source == "cert-manager" && f.ManagedReady != "True" {
 		a.action("Inspect cert-manager Ready conditions and the target Secret")
 	}

@@ -45,7 +45,7 @@ func validateSecretNamespaces(names []string, namespace string, enabled bool) er
 func main() {
 	var endpoints endpointList
 	var secretNamespaces []string
-	var kubeconfig, namespace, output, caFile string
+	var kubeconfig, namespace, output, caFile, meshEvidence string
 	var discover, insecure, serve, includePodEndpoints, showVersion bool
 	var listen, clusterDomain, kubeContext string
 	var includeSecrets, updatePolicy bool
@@ -57,6 +57,7 @@ func main() {
 	fs.StringVar(&kubeconfig, "kubeconfig", "", "path to kubeconfig (defaults to standard loading rules)")
 	fs.StringVar(&namespace, "namespace", "", "namespace to inspect (all namespaces by default)")
 	fs.StringVar(&caFile, "ca-file", "", "PEM CA bundle trusted in addition to system roots")
+	fs.StringVar(&meshEvidence, "mesh-evidence", "", "trusted mesh route JSON file (or - for one-shot stdin)")
 	fs.BoolVar(&discover, "discover", false, "discover Kubernetes TLS resources")
 	fs.StringVar(&kubeContext, "context", "", "explicit context when using kubeconfig")
 	fs.BoolVar(&includeSecrets, "include-secrets", true, "inventory TLS Secret certificates (requires list on secrets)")
@@ -70,7 +71,7 @@ func main() {
 	fs.BoolVar(&updatePolicy, "update-policy-status", false, "write audit status for PQCTransportPolicy objects in scope")
 	fs.StringVar(&clusterDomain, "cluster-domain", "cluster.local", "Kubernetes DNS suffix for Service targets")
 	fs.BoolVar(&includePodEndpoints, "include-pod-endpoints", false, "scan ready EndpointSlice addresses for open TCP ports")
-	fs.BoolVar(&serve, "serve", false, "serve dashboard (implies --discover unless only --endpoint is specified)")
+	fs.BoolVar(&serve, "serve", false, "serve dashboard (implies --discover unless --endpoint or --mesh-evidence is specified)")
 	fs.BoolVar(&showVersion, "version", false, "print the KubePQC version and exit")
 	fs.StringVar(&listen, "listen", "127.0.0.1:8080", "dashboard listen address when --serve is set")
 	fs.DurationVar(&interval, "scan-interval", 5*time.Minute, "dashboard rescan interval")
@@ -80,7 +81,7 @@ func main() {
 	fs.IntVar(&retryAttempts, "retry-attempts", 1, "retries for transient probe failures")
 	fs.StringVar(&output, "output", "json", "output format: json or text")
 	fs.Usage = func() {
-		fmt.Fprintln(fs.Output(), "Usage: kubepqc [--endpoint host:443]... [--discover] [flags]")
+		fmt.Fprintln(fs.Output(), "Usage: kubepqc [--endpoint host:443]... [--discover] [--mesh-evidence file] [flags]")
 		fs.PrintDefaults()
 	}
 	_ = fs.Parse(os.Args[1:])
@@ -89,10 +90,14 @@ func main() {
 		return
 	}
 
-	if serve && len(endpoints) == 0 {
+	if serve && meshEvidence == "-" {
+		fmt.Fprintln(os.Stderr, "Use a mesh evidence file with --serve")
+		os.Exit(exitUsage)
+	}
+	if serve && len(endpoints) == 0 && meshEvidence == "" {
 		discover = true
 	}
-	if (!discover && len(endpoints) == 0) || fs.NArg() != 0 {
+	if (!discover && len(endpoints) == 0 && meshEvidence == "") || fs.NArg() != 0 {
 		fs.Usage()
 		os.Exit(exitUsage)
 	}
@@ -128,8 +133,8 @@ func main() {
 	defer stop()
 	cfg := dashboardConfig{
 		Kubeconfig: kubeconfig, KubeContext: kubeContext, Namespace: namespace, Discover: discover,
-		SecretNamespaces: secretNamespaces,
-		Endpoints:        endpoints, Listen: listen, Interval: interval, Timeout: timeout,
+		SecretNamespaces: secretNamespaces, MeshEvidence: meshEvidence,
+		Endpoints: endpoints, Listen: listen, Interval: interval, Timeout: timeout,
 		Scan:     scanConfig{MaxConcurrency: maxConcurrency, RetryAttempts: retryAttempts, ClusterDomain: clusterDomain, IncludeSecrets: includeSecrets, UpdatePolicy: updatePolicy},
 		Insecure: insecure, IncludePodEndpoints: includePodEndpoints,
 	}
