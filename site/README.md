@@ -8,6 +8,8 @@ External links still need an internet connection.
 
 ## Edit the site
 
+- Update [Platform setup](../docs/platforms.md) for operating system
+  prerequisites and package commands.
 - Update [the operator guide](../docs/operator-guide.md) for installation,
   the dashboard tour, remediation, Helm values and troubleshooting.
   Keep its `##` headings in sync with `PAGES` in [build.py](build.py).
@@ -21,13 +23,28 @@ External links still need an internet connection.
 
 ## Regenerate and check the page
 
-From the repository root, use Python 3.10 or later. Install the dependencies
-once per environment.
+From the repository root, use Python 3.10 or later and a
+[virtual environment](https://docs.python.org/3/library/venv.html).
+Create the environment and install dependencies once. Repeat the last two
+commands after editing the sources.
 
-```sh
-python -m pip install -r site/requirements.txt
-python site/build.py
-python site/build.py --check
+On Linux and macOS use Bash. Ubuntu and Debian may need the
+`python3-venv` package.
+
+```bash
+python3 -m venv site/.venv
+site/.venv/bin/python -m pip install -r site/requirements.txt
+site/.venv/bin/python site/build.py
+site/.venv/bin/python site/build.py --check
+```
+
+On Windows use PowerShell.
+
+```powershell
+python -m venv site/.venv
+./site/.venv/Scripts/python.exe -m pip install -r site/requirements.txt
+./site/.venv/Scripts/python.exe site/build.py
+./site/.venv/Scripts/python.exe site/build.py --check
 ```
 
 The build writes `docs/index.html`. The check verifies internal links and
@@ -43,8 +60,7 @@ Once the site is on `main`, a repository maintainer can enable
 2. Under **Build and deployment**, set **Source** to **Deploy from a branch**.
 3. Select **main** and **/docs**, then click **Save**.
 
-After the first successful deployment, the expected address is
-[jasperjumelet.github.io/KubePQC/](https://jasperjumelet.github.io/KubePQC/).
-Keep `docs/.nojekyll` in place. GitHub Pages serves the files committed to
+The configured custom domain is `docs.kubepqc.com`. Keep `docs/CNAME`
+and `docs/.nojekyll` in place. GitHub Pages serves the files committed to
 `main` under `docs/`. No custom GitHub Actions workflow or build step on
 GitHub is required.

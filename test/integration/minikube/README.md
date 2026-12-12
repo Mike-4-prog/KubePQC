@@ -11,6 +11,28 @@ is a separate action that can change cluster-wide behavior.
 | [Namespace admission](../../../docs/namespace-enforcement.md) | Server-side Pod admission and isolation of a second namespace. |
 | [Certificate inventory](#certificate-inventory) | Seven public certificate fixtures, including an invalid signature. |
 
+## TLS tutorial
+
+See [Platform setup](../../../docs/platforms.md) for dependencies. Use just
+one of these commands from the repository root for the automated run.
+This builds the demo and scanner images, tests three HTTPS Services,
+remediates two and cleans up its own namespace.
+
+Linux and macOS with Bash, jq and OpenSSL
+
+```bash
+bash test/integration/minikube/tutorial.sh run --build
+```
+
+Windows with PowerShell 7.4+
+
+```powershell
+./test/integration/minikube/tutorial.ps1 -Action Run -Build
+```
+
+For a manual walkthrough, use the [step-by-step lab](../../../docs/tutorial.md).
+It keeps the namespace available so you can inspect both reports on port 18081.
+
 ## Certificate inventory
 
 This integration test requires Bash, Go and kubectl. Run it from a checkout
@@ -57,10 +79,24 @@ standalone manifests in `fixtures/` are separate test resources for manual
 experiments. They are outside the automated test and are never installed by
 the chart. The TLS demo manifests require their own test credentials.
 
-## Reopen the local console on Windows
+## Reopen the local console
 
 For an existing Helm release named `kubepqc` in `kubepqc-system`, start a
-loopback-only tunnel from the repository root in PowerShell.
+loopback-only tunnel. The operator guide and tutorial use different release
+names and namespaces. Use their own port-forward commands for those cases.
+
+Linux and macOS in Bash
+
+```bash
+if current=$(kubectl config current-context) && [[ $current == minikube ]]; then
+  kubectl --context=minikube -n kubepqc-system port-forward \
+    --address=127.0.0.1 service/kubepqc-kubepqc 18080:8080
+else
+  echo "Stopped. Only minikube is supported." >&2
+fi
+```
+
+Windows in PowerShell from the repository root
 
 ```powershell
 .\test\integration\minikube\open-dashboard.ps1
@@ -68,5 +104,6 @@ loopback-only tunnel from the repository root in PowerShell.
 
 Open [the console](http://127.0.0.1:18080/) once kubectl reports that it
 is forwarding. Keep the terminal open. Ctrl+C closes only the tunnel.
-After the target pod is replaced, run the script again. Use `-Port 18081`
-if another process is already listening on 18080. No login page is built in.
+After the target Pod is replaced, run the command again. If port 18080
+is busy, replace `18080:8080` with `18081:8080` in Bash or add `-Port 18081`
+in PowerShell, then open the matching URL. No login page is built in.

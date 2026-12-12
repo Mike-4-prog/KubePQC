@@ -62,11 +62,17 @@ dry_run "$selected" ''
 dry_run "$selected" 's/sha256:a*/sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/'
 dry_run "$control" "$bad_args"
 expect_denied "$bad_args" 'KubePQC requires an approved hybrid-only image'
-expect_denied '/args:/a\      command: ["/other"]' 'KubePQC requires an approved hybrid-only image'
-expect_denied '/args:/a\      env: [{name: PROFILE, value: fallback}]' 'KubePQC forbids environment'
-expect_denied '/args:/a\      envFrom: [{configMapRef: {name: overrides}}]' 'KubePQC forbids environment'
-expect_denied '/args:/a\      lifecycle: {postStart: {exec: {command: ["/other"]}}}' 'KubePQC forbids environment'
-expect_denied '/args:/a\      readinessProbe: {exec: {command: ["/other"]}}' 'KubePQC forbids environment'
+# BSD sed requires a literal newline after the append command.
+expect_denied '/args:/a\
+      command: ["/other"]' 'KubePQC requires an approved hybrid-only image'
+expect_denied '/args:/a\
+      env: [{name: PROFILE, value: fallback}]' 'KubePQC forbids environment'
+expect_denied '/args:/a\
+      envFrom: [{configMapRef: {name: overrides}}]' 'KubePQC forbids environment'
+expect_denied '/args:/a\
+      lifecycle: {postStart: {exec: {command: ["/other"]}}}' 'KubePQC forbids environment'
+expect_denied '/args:/a\
+      readinessProbe: {exec: {command: ["/other"]}}' 'KubePQC forbids environment'
 expect_denied 's/sha256:aa/sha256:bb/' 'KubePQC requires an approved hybrid-only image'
 expect_denied 's/tutorial-tls/other-tls/' 'KubePQC requires only the approved TLS Secret'
 expect_denied 's/enableServiceLinks: false/enableServiceLinks: true/' 'KubePQC forbids environment'
