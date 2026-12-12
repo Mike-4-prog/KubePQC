@@ -1,73 +1,65 @@
-# Publishing the public Helm chart
+# Publishing the Helm chart
 
-KubePQC publishes its Helm chart as an OCI artifact in GitHub Container
-Registry (GHCR). OCI charts are versioned, immutable packages stored beside the
-container image; they are installed with `oci://...` and do not use `helm repo
-add` or an `index.yaml` file.
+This page is for maintainers. To install the development build, follow the
+[operator guide](operator-guide.md). Published charts use OCI in GitHub
+Container Registry. A consumer needs the image and chart from the same
+release.
 
-## One-time repository setup
+## Prepare a release
 
-1. Create a public GitHub repository at `jasperjumelet/kubepqc` and push
-   the default branch. GitHub detects the Apache-2.0 license from `LICENSE`.
-2. In repository **Settings → Actions → General**, allow workflows to read and
-   write packages.
-3. After the first release has pushed the image and chart, set each GHCR
-   package to public in its package settings. You can also use the GitHub CLI:
+1. Choose a new SemVer version. Synchronize [`version.txt`](../version.txt),
+   `version` and `appVersion` in [Chart.yaml](../charts/kubepqc/Chart.yaml),
+   and the `release-version` comments in [README.md](../README.md) and
+   the [chart README](../charts/kubepqc/README.md). Update badges, example
+   tags and installation instructions together.
+2. Run the [CI checks](../.github/workflows/ci.yml) and review the
+   [release gates](../ROADMAP.md). Check that the release workflow can
+   publish packages for this repository. Do not reuse a published version.
+3. Build the package locally and review the rendered permissions, pull
+   settings and image reference. Run from the repository root in Bash.
 
-```sh
-gh auth login
-gh api --method PATCH /user/packages/container/kubepqc -f visibility=public
-gh api --method PATCH /user/packages/container/charts%2Fkubepqc -f visibility=public
-```
-
-If the second command reports that the package cannot be found, open the
-Packages page for the repository and copy the package name shown there; GHCR
-package names can differ for an organization-owned repository.
-
-## Release a chart manually
-
-Set the release version only in [`version.txt`](../version.txt). The `make
-check-version` command ensures the required literal `version` and `appVersion`
-fields in `Chart.yaml` match it. Chart versions must be valid SemVer and must
-never be overwritten in an OCI registry.
-
-```sh
-export KL_VERSION="$(tr -d '\r\n' < version.txt)"
+```bash
+make check-version
 make helm-lint
+bash charts/kubepqc/tests/render.sh
 make package
-helm push "dist/kubepqc-${KL_VERSION}.tgz" oci://ghcr.io/jasperjumelet/charts
+version="$(tr -d '\r\n' < version.txt)"
+helm show chart "dist/kubepqc-$version.tgz"
+helm template kubepqc "dist/kubepqc-$version.tgz" --include-crds
 ```
 
-The current image must exist before users install the chart. Build and publish
-it as a multi-platform image, then sign it if Cosign is configured:
+## Publish and verify
 
-```sh
-docker login ghcr.io
-docker buildx build --platform linux/amd64,linux/arm64 \
-  --tag "ghcr.io/jasperjumelet/kubepqc:${KL_VERSION}" --push .
-cosign sign --yes "ghcr.io/jasperjumelet/kubepqc:${KL_VERSION}"
+After the reviewed release commit is merged, a maintainer pushes its
+annotated tag. Run these commands only from the intended release commit.
+
+```bash
+version="$(tr -d '\r\n' < version.txt)"
+git tag -a "v$version" -m "KubePQC $version"
+git push origin "v$version"
 ```
 
-Consumers install a public OCI chart without authentication:
+The [release workflow](../.github/workflows/release.yml) checks the tag
+against `version.txt`, builds and pushes the linux/amd64 and linux/arm64
+image, then packages and pushes the chart. It does not create GitHub
+release notes or sign the artifacts. Document the verification evidence
+actually available for the tag.
 
-```sh
-helm upgrade --install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc \
-  --version 0.1.1 --namespace kubepqc-system --create-namespace
+Wait for the workflow to succeed. Confirm both packages have the intended
+visibility and can be retrieved by the intended consumers.
+
+```bash
+docker buildx imagetools inspect "ghcr.io/jasperjumelet/kubepqc:$version"
+helm show chart oci://ghcr.io/jasperjumelet/charts/kubepqc --version "$version"
+helm show values oci://ghcr.io/jasperjumelet/charts/kubepqc --version "$version"
 ```
 
-## Automated releases
-
-The repository workflow at `.github/workflows/release.yml` publishes the image
-and chart whenever a Git tag such as `v0.1.1` is pushed. Before tagging, update
-`version.txt`, run the CI checks, and create a GitHub release:
-
-```sh
-git tag -a v0.1.1 -m "KubePQC 0.1.1"
-git push origin v0.1.1
-gh release create v0.1.1 --generate-notes
-```
-
-For public discovery, submit the released chart to [Artifact Hub](https://artifacthub.io/).
-Artifact Hub indexes OCI Helm repositories and provides searchable metadata;
-it does not host the chart or grant registry access. Its listing should link to
-the GitHub repository, the GHCR OCI URL, `LICENSE`, and `SECURITY.md`.
+Check the published defaults, including scope, Secret permissions and
+disabled-by-default admission. Rehearse a Minikube installation using the
+[repository guard](../AGENTS.md). For that check substitute the OCI chart
+reference and explicit `--version` for the local chart in the
+[walkthrough](operator-guide.md#install-the-local-helm-chart), and omit
+the local `image` overrides. Publish release notes with upgrade steps,
+RBAC changes, CRD migration guidance and known limitations. Verify the
+[Artifact Hub listing](https://artifacthub.io/packages/helm/kubepqc/kubepqc)
+once indexed.

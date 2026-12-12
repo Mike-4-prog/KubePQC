@@ -1,5 +1,9 @@
 # Cryptographic evidence model
 
+Use the [operator guide](operator-guide.md#read-a-scan) for a dashboard
+walkthrough and [the lab](tutorial.md) for reproducible examples. This page
+describes the JSON returned by the scanner.
+
 KubePQC separates endpoint capability evidence from certificate trust evidence.
 Reports carry `schemaVersion` and `evidenceVersion`. The normalized evidence
 record identifies the asset, discovery source, observation time, confidence,
@@ -16,11 +20,11 @@ listeners or ports can create separate findings for one resource.
 - `pqc.checks[]` holds family, exact algorithm, method, location, status and
   standard references. Public-key identifiers are discoveries. A verified
   ML-DSA or SLH-DSA signature validates that signature alone, possibly a
-  self-signature or an issuer signature. A selected ML-KEM group validates
-  the scanner's own inspection handshake.
+  self-signature or an issuer signature. A selected ML-KEM group applies to
+  the specific handshake described by the check.
 - `pqc.status` summarizes individual checks in the order invalid, validated,
-  discovered. With no PQC check, use not-observed for conclusive material,
-  unknown for missing evidence or inventory-only for untested configuration.
+  discovered. With no PQC check, use `not-observed` for conclusive material,
+  `unknown` for missing evidence or `inventory-only` for untested configuration.
   Never interpret a status as a conclusion about the whole resource.
 - `pqc.actions` can remain nonempty regardless of status. Check missing
   issuers, invalid signatures, trust, classical fallback, expired certificates
@@ -28,7 +32,14 @@ listeners or ports can create separate findings for one resource.
 - `scan.issues` records API gaps separately from `scan.listed` object counts.
   `scope` records the namespace and enabled adapters. `namespaceReadiness`
   uses the same scoring function as the full scan. The reserved `_unscoped` key
-  identifies explicit endpoints.
+  identifies findings without a namespace, including explicit endpoints.
+
+The legacy `classification` field has different meanings by source.
+For example, a TLS Secret can be `Quantum-Vulnerable` because its certificate
+uses classical cryptography. A live endpoint serving that same certificate
+can be `Hybrid-Required`. Use `source`, `resource` and the individual checks
+before comparing rows. Never aggregate `summary.quantumVulnerable` as a
+count of vulnerable network paths.
 
 ## Hybrid KEX readiness score
 
@@ -38,15 +49,16 @@ post-quantum certification, or proof that ordinary client traffic negotiated
 hybrid KEX.
 
 Only explicitly requested endpoints, Ingress termination points, and Service
-paths are eligible. TLS Secrets, cert-manager Certificates, mesh enrollment,
-open-port inventory, and cluster-discovery errors are intentionally excluded:
-they are useful inventory or configuration evidence, but do not demonstrate a
-live TLS key exchange.
+paths are eligible. TLS Secrets, cert-manager Certificates, Gateway listeners,
+mesh enrollment, imported mesh routes and open-port inventory are excluded.
+API failures can hide eligible paths entirely. Always inspect `scan.issues`
+alongside the counts.
 
-Service paths enter the TLS scope only when the Service port indicates TLS:
-its name or `appProtocol` contains a TLS protocol marker, or its port is one
-of `443`, `8443`, `9443`, or `10443`. To include a non-standard TLS port,
-annotate the Service with a comma-separated port list:
+Eligible TCP Service ports include `443`, `8443`, `9443` and `10443`.
+The scanner also matches `https`, `tls` and `grpcs` in the port name or
+`appProtocol`, plus `ssl`, `amqps`, `mqtts`, `ldaps`, `imaps` and `pop3s`
+in the name. Matching ignores case and uses substrings. To opt in another
+port, annotate the Service with the numbers from `spec.ports[].port`.
 
 ```yaml
 metadata:
@@ -54,12 +66,16 @@ metadata:
     security.kubepqc.io/tls-ports: "8444,10443"
 ```
 
-Other TCP ports remain open-port inventory and do not reduce readiness
-coverage. A TLS handshake failure on an eligible path is still reported as
-needs-assessment evidence, with its error category and remediation hint.
+Headless, ExternalName and excluded cluster DNS Services stay in inventory.
+Services without TLS candidates also stay in inventory. Only the optional
+EndpointSlice adapter checks advertised TCP ports for reachability.
+An inconclusive inspection on an eligible path reduces coverage. Inspect
+`errorCategory` and `pqc.actions`. An explicit TLS alert rejecting a
+restricted offer can be a conclusive result.
 
-For every eligible path with conclusive hybrid, TLS 1.3 classical-fallback, and
-TLS 1.2-fallback probes, KubePQC assigns:
+Assessment requires all three booleans, `hybridKexSupported`,
+`classicalKexFallback` and `tls12Fallback`. A missing value is inconclusive.
+The scanner gives each assessed path equal weight.
 
 | Observed KEX posture | Points |
 | --- | ---: |
@@ -67,16 +83,11 @@ TLS 1.2-fallback probes, KubePQC assigns:
 | Hybrid KEX available with fallback | 75 |
 | Hybrid KEX not observed | 0 |
 
-The score is the equal-weight average of those assessed paths. Equal weights
-are deliberate: KubePQC does not infer business impact from names, ports, or
-namespaces. A future policy may add user-supplied, auditable criticality
-weights.
-
-KubePQC reports eligible, assessed, and unassessed path counts plus evidence
-coverage (`assessed / eligible`). It returns no score when zero paths were
-assessed, rather than reporting `0/100`. Unreachable and inconclusive paths
-reduce coverage and prevent a complete-readiness conclusion; they are not
-silently treated as either secure or vulnerable.
+The score is the average over assessed paths rounded down. Coverage is
+`floor(100 × assessed / eligible)`. With one path of each kind and one
+unreachable path, `score` is 58 and `readiness.coveragePercent` is 75.
+When no paths were assessed, `score` is `null` and coverage is zero.
+No business impact is inferred from names, ports or namespaces.
 
 Certificate trust and certificate signature algorithms remain separate from
 this score. A classical certificate does not erase observed hybrid KEX
@@ -84,59 +95,61 @@ capability, while hybrid KEX does not establish PQC certificate authentication.
 
 ## Certificate signature inventory
 
-KubePQC records the leaf certificate presented by each successful live TLS
-probe and the first certificate in every discovered Kubernetes TLS Secret.
-This is certificate metadata only: PEM/DER bytes, private keys, and raw TLS
-traffic are never added to a finding, report, metric, or log.
+KubePQC reads the chain presented by the inspection peer or stored in
+`tls.crt` in an in-scope TLS Secret. The first entry supplies the leaf fields.
+Reports, metrics and logs exclude PEM/DER bytes, private keys and raw traffic.
 
-Each finding includes these independent JSON fields:
+Certificate findings can include these independent JSON fields.
 
 | Field group | Meaning |
 | --- | --- |
 | `certificatePublicKey*` | Subject public-key algorithm, family, OID, legacy status, explicit recognition, and Go X.509 validation support. |
 | `certificateSignature*` | Certificate signature algorithm, family, OID, legacy status, explicit recognition, and Go X.509 validation support. |
 | `certificateSignatureVerification` | ML-DSA or SLH-DSA signature-check result, distinct from algorithm recognition and certificate trust. |
-| `certificateChain` | Non-secret algorithm and PQC-signature verification inventory for each available certificate, leaf to root. |
+| `certificateChain` | Algorithm and signature checks in supplied order. The issuer or root may be missing. |
+| `certificateChainAssessment` | Signature posture, completeness, trust check and trust anchor information. |
+| `certTrusted` | Result of verifying the live peer for the inspected DNS name. Absent for stored Secrets. |
+| `certificateIncomplete` | One or more entries could not be decoded fully. |
 | `certificateIssuer`, `certificateSubject` | X.509 distinguished names. |
 | `certificateNotBefore`, `certificateExpiresAt` | Certificate validity bounds in UTC. |
 
 The older `certificateAlgorithm` and `certificateBits` fields are preserved for
-report consumers; they mirror signature name and public-key size respectively.
+report consumers. They mirror signature name and public-key size where available.
 New consumers should use the independent field groups above.
 
-`classical` identifies algorithms KubePQC can recognize today, including RSA
-and ECDSA. `post-quantum` is reserved for recognized PQC algorithms supported
+On a trusted live connection the path assessment uses the path chosen by
+the verifier and excludes the trust anchor's self-signature. A stored
+Secret has `trustValidation: not-assessed`. An untrusted live path has
+`trustValidation: failed`. In either case the supplied material may still
+show classical or mixed signatures. The `fully-pqc-signed` posture requires
+a complete path with verified PQC signatures. It describes path signatures
+only. Inspect the leaf public key and transport separately.
+
+`classical` identifies conventional algorithms such as RSA, ECDSA and Ed25519.
+`post-quantum` is reserved for recognized PQC algorithms supported
 by the active Go X.509 parser. `unsupported` means the OID is a standardized
-post-quantum algorithm that KubePQC recognizes but the bundled Go X.509 parser
-does not yet fully implement. The initial table includes ML-DSA-44/65/87 and
-all FIPS 205 SLH-DSA SHA2 and SHAKE parameter sets. `unknown` is an
+post-quantum algorithm that KubePQC recognizes but the active Go X.509 parser
+does not fully implement. See the [complete identifier table](slh-dsa-interoperability.md)
+for ML-KEM, ML-DSA, SLH-DSA and HashSLH-DSA. `unknown` is an
 unrecognized OID and is never treated as either classical or post-quantum.
 
 To avoid overloading that legacy status, every public-key and signature
 algorithm also includes `recognition` (`recognized` or `unknown`) and
 `x509ValidationSupport` (`supported`, `unsupported`, or `unknown`). For
 example, an ML-DSA-65 OID is `recognized` even when its Go X.509 validation
-support is `unsupported`; these values make implementation detection and
-parser capability independently visible to API consumers.
+support is `unsupported`. Authentication still depends on a compatible
+TLS implementation and a trusted path.
 
-This is an inventory, not proof of PQC authentication. In particular, a leaf
-certificate with an `unsupported` ML-DSA or SLH-DSA OID still needs a
-supported TLS/X.509 implementation, chain validation, and an issuing chain
-that can be assessed before it can support an authentication claim.
-
-Recognized ML-DSA and SLH-DSA algorithms additionally carry direct NIST
-algorithm-standard references in their inventory metadata: FIPS 204 and FIPS
-205 respectively. The top-level report records the NIST catalog version used
-for those mappings. A standard reference means only that the algorithm is
-standardized; it does not validate the implementation or its cryptographic
-module. See [NIST alignment](nist-alignment.md) for the full claim boundary.
+Recognized ML-KEM, ML-DSA and SLH-DSA families carry NIST algorithm references
+to FIPS 203, 204 and 205 respectively. The report records `nistCatalogVersion`.
+See [NIST alignment](nist-alignment.md) for the limits of these mappings.
 
 ### ML-DSA verification and X.509 compatibility
 
 KubePQC verifies pure ML-DSA-44, ML-DSA-65, and ML-DSA-87 certificate
 signatures with the matching issuer public key, using the FIPS 204 parameter
 set named by the certificate signature OID. `verified` means that signature
-math succeeded for the supplied certificate bytes; it does not establish
+math succeeded for the supplied certificate bytes. This cannot establish
 chain trust, certificate validity, name constraints, or FIPS 140-3 module
 validation. `invalid` means the bytes failed that check. `unsupported` means
 the algorithm was recognized but its issuer key, chain material, or encoding
@@ -150,11 +163,16 @@ that fails during TLS negotiation may expose no certificate at all. The
 [certificate profiles](slh-dsa-interoperability.md) include ML-KEM public
 keys, pure ML-DSA, pure SLH-DSA and HashSLH-DSA.
 
-## Edge / Ingress
+## Live TLS probes
 
-An Ingress finding represents the TLS termination point reachable through its configured hostname. It does not prove that the connection from that edge to the backend Service is encrypted.
+Services are inspected at their fully qualified Service DNS name and port.
+Ingress rule and TLS hostnames are inspected on port 443. Empty names,
+wildcards and raw IP addresses are skipped. The result describes the
+termination point reached through that hostname. Check the backend Service
+and any proxy-to-proxy connection independently.
 
-A successful inspection is followed by three capability handshakes:
+Each path starts with an inspection. If that succeeds, three additional
+handshakes test capability.
 
 1. The default TLS client supplies the negotiated version, cipher, certificate
    material and [selected key exchange](https://go.dev/doc/go1.25#cryptotls).
@@ -173,7 +191,7 @@ offer are scoped to that client and sample.
 
 The normal inspection handshake is `negotiated` evidence for that probe. A
 successful forced-hybrid handshake is separately recorded as `advertised`
-capability evidence; it does not establish that ordinary traffic negotiated
+capability evidence. It does not establish that ordinary traffic negotiated
 hybrid KEX.
 
 | Result | Meaning |
@@ -183,9 +201,10 @@ hybrid KEX.
 | `Quantum-Vulnerable` | TLS 1.3 hybrid capability was not observed, or the endpoint only supports TLS 1.2. |
 | `Unknown` | No conclusion could be reached for the finding. For an eligible live TLS path, this reduces readiness evidence coverage. |
 
-Certificate validation is reported separately. An untrusted private CA does not hide observed hybrid capability, but it prevents a claim that the endpoint is correctly trusted.
-
-`Hybrid-Required` concerns the TLS **key-exchange group**, not the certificate. A server may require the ML-KEM hybrid group while still presenting an RSA or ECDSA certificate. That protects session establishment from classical-key-exchange fallback but is not yet PQC certificate authentication.
+Certificate validation is reported separately. The scanner can observe
+hybrid capability even when the certificate chains to an untrusted private
+CA. A server can also require the ML-KEM hybrid group while presenting an
+RSA or ECDSA certificate. Check the serving identity and chain independently.
 
 ## Gateway API
 
@@ -194,16 +213,34 @@ listener names, ports and direct Secret references. It reads no Secret via
 a reference, including cross-namespace references. A passthrough listener
 is not evidence of termination. No Gateway address is probed.
 
-## Linkerd workload enrollment
+## Istio and Linkerd
 
-Linkerd evidence is configuration evidence, not a synthetic active mTLS test:
+Check `source` to distinguish two kinds of `Mesh-Observed` finding.
 
-- A `linkerd-proxy` container is evidence that a workload is Linkerd-enrolled.
-- A Linkerd sidecar alone does not prove that all workloads or every route use mTLS.
+- `service-mesh` records an `istio-proxy` or `linkerd-proxy` container,
+  including a restartable init sidecar. The `mesh` field identifies the
+  detected proxy. A name match cannot prove interception, encryption,
+  peer identity or use of a particular key exchange.
+- `mesh-route` imports a route sample with `--mesh-evidence` or
+  `scanner.meshEvidenceConfigMap`. Read `meshRoute`, `tlsVersion` and
+  `negotiatedGroup` for that sample. An imported ML-KEM group is
+  `discovered`. This is a supplied observation, so the scanner cannot
+  independently validate it or infer fallback behavior. Check the sample
+  timestamp separately. A new dashboard scan can reread an old file.
 
-KubePQC labels these findings `Mesh-Observed` until it can correlate enrollment
-and traffic-level evidence.
+Neither source contributes to endpoint readiness or the audit policy.
+See the [mesh procedure](service-mesh.md) for sampling scope and limitations.
+
+## Namespace controls
+
+The [audit policy and admission rules](namespace-enforcement.md) answer
+different questions. A `PQCTransportPolicy` evaluates discovered Service
+and Ingress TLS offers in its namespace. Admission checks Pod specifications
+against an approved deployment profile. Neither supplies missing handshake
+evidence. Only the configured TLS server controls negotiation at runtime.
 
 ## cert-manager
 
-When the optional `cert-manager.io/v1` API is installed, KubePQC records Certificate resources, Ready conditions, and their target Secret names. This lets the dashboard distinguish managed certificate inventory from unmanaged TLS Secrets.
+When the optional `cert-manager.io/v1` API is installed, KubePQC records
+Certificate resources, Ready conditions and target Secret names. This is
+configured evidence. It does not establish which certificate a peer served.

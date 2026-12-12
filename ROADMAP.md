@@ -16,6 +16,10 @@ privileges and ambiguous findings before the Kubernetes workflow is reliable.
 - A namespace-scoped chart by default. Cluster-wide discovery can be combined
   with TLS Secret inventory in a named subset of namespaces. Secret access,
   TCP endpoint inventory, policy status writes and durable storage are opt-in.
+- Istio and Linkerd sidecar inventory and a separate [Minikube route
+  test](docs/service-mesh.md). A sample covers one path.
+- [Namespace policies](docs/namespace-enforcement.md) for audit status and
+  optional admission of reviewed single-container TLS server profiles.
 
 The [Minikube verification](docs/review.md#minikube-findings) covers a local
 installation, upgrades, isolated history and restarts. A production release
@@ -65,8 +69,9 @@ count-based history retention alone cannot bound database disk usage.
 
 ## Deferred
 
-Separate proposals are required for host access, control-plane or node PKI,
-application dependency inspection, SSH, QUIC, service mesh traffic, KMS,
-identity, signing pipelines and admission enforcement. Each proposal must name
+Separate proposals are required for persistent host access, control-plane or
+node PKI, application dependency inspection, SSH, QUIC, continuous mesh
+traffic monitoring, KMS, identity, signing pipelines and automatic
+traffic blocking based on scan results. Each proposal must name
 an operator problem, the evidence available, permissions, data retained and a
 negative test. No composite “quantum-safe percentage” is planned.

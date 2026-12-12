@@ -70,7 +70,9 @@ Evidence states are intentionally distinct:
 
 - **Configured**: a static configuration or stored artifact names a mechanism.
 - **Advertised**: an endpoint or provider offers a mechanism.
-- **Negotiated**: an active, safe probe observed a completed protocol use.
+- **Negotiated**: a completed exchange was observed. For imported mesh
+  samples, the collector made this observation. Inspect its provenance,
+  timestamp and confidence separately from scanner-initiated handshakes.
 - **Inventory-only**: metadata was found but cannot demonstrate live use.
 - **Unknown**: the scanner could not determine the state.
 
@@ -98,8 +100,14 @@ so a security team can reproduce each conclusion.
 
 The [NIST PQC standards](https://csrc.nist.gov/projects/post-quantum-cryptography)
 map ML-KEM to FIPS 203, ML-DSA to FIPS 204 and SLH-DSA to FIPS 205.
-This change extends the [recognized identifiers](slh-dsa-interoperability.md)
-within those existing catalog families. No new standard is added. The
-assessment revision is `tls-pki/v2`. Observed groups and signature math
-are independently recorded. Optional history preserves each original
-snapshot and its versions. No authoritative FIPS module evidence is ingested.
+See the [recognized identifiers](slh-dsa-interoperability.md) and
+[evidence contract](evidence-model.md). Observed groups, signature checks
+and path trust are recorded independently. Optional history preserves each
+original snapshot and its versions. No authoritative FIPS module evidence
+is ingested.
+
+An enrolled sidecar is configured evidence. A measured
+[mesh route](service-mesh.md) applies to that sample only. Neither an
+admission decision nor a passing [transport audit](namespace-enforcement.md)
+establishes cryptographic module validation. The hybrid KEX score measures
+the tested endpoint offers and coverage is reported separately.

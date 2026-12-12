@@ -17,7 +17,7 @@ and the boundaries that keep the project trustworthy.
    make test
    go vet ./...
    helm lint charts/kubepqc
-   helm template kubepqc charts/kubepqc >/dev/null
+   bash charts/kubepqc/tests/render.sh
    ```
 
 No Kubernetes cluster is required for those checks. Integration validation is
@@ -33,13 +33,15 @@ optional and is restricted to the `minikube` context; follow
 | `internal/history` | Optional PostgreSQL archive with retention and scope checks. |
 | `internal/certinventory` | Bounded certificate decoding and separate signature verification. |
 | `internal/tlsprobe` | Isolated TLS handshake capability probes. |
-| `charts/kubepqc` | Helm installation, security context, RBAC, CRD, and configuration. |
+| `internal/mesh` | Sidecar detection, bounded route import and TLS group mapping. |
+| `charts/kubepqc` | Helm installation, security context, RBAC, audit CRD and optional admission policies. |
 | `docs` | Evidence semantics, architecture decisions, publishing, and contributor guidance. |
-| `test/integration/minikube` | Explicit Minikube-only end-to-end fixtures and validation. |
+| `test/integration/minikube` | [Certificate fixtures](../test/integration/minikube/README.md), [mesh validation](service-mesh.md) and [TLS tutorial](tutorial.md). |
 
 ## Design guardrails
 
-- All scanning and evidence processing stays inside the user's cluster.
+- Keep evidence local to the scanner or the explicitly selected local CLI.
+  Keep privileged integration setup separate from scanner RBAC.
 - Never log or export private keys, Secret values, raw traffic, tokens,
   kubeconfig contents, or real customer endpoint details.
 - A forced-hybrid handshake proves only that the endpoint accepts hybrid key
@@ -88,7 +90,7 @@ cmd/kubepqc
 first established boundaries. Keep new work moving dependencies in this
 direction; do not add a new discovery domain directly to `cmd/kubepqc`.
 
-Once discovery is independently testable and probe work is bounded and
-cancellable, an informer-driven reconciliation loop and a durable report CRD
-can replace periodic full-cluster lists. Until then, describe the binary as a
-scanner, not as an operator or controller.
+Network work already uses a bounded, cancellable queue. Propose a separate
+design before replacing periodic discovery with informers or adding a
+durable report CRD. The current scanner periodically evaluates audit status.
+The Kubernetes API server evaluates [admission policies](namespace-enforcement.md).

@@ -2,8 +2,9 @@
 
 One Go process serves the CLI and the periodic scanner. The React bundle is
 embedded at build time. The server requires no JS runtime, CDN or outbound
-telemetry. Network activity consists of Kubernetes API calls, configured
-probes, DNS and optional PostgreSQL.
+telemetry. Scanner network activity consists of Kubernetes API calls,
+configured probes, DNS and optional PostgreSQL. The CLI and dashboard can
+also import local [mesh route samples](docs/service-mesh.md).
 
 ```text
 CLI or periodic timer
@@ -21,9 +22,24 @@ CLI or periodic timer
 | `certificates.go`, `internal/certinventory` | Decode bounded inputs and check individual signatures in memory. |
 | `internal/assessment`, `internal/standards` | Interpret transport and path composition separately. Maintain the standards vocabulary. |
 | `model.go`, `evidence.go`, `assessment.go`, `report.go` | Project non-secret evidence into the versioned report and derive actions and scores. |
-| `policy.go` | Optional namespace-scoped audit status. No traffic enforcement. |
+| `policy.go` | Optional namespace-scoped audit status for live Service and Ingress probes. |
+| `charts/kubepqc/templates/admission.yaml` | Optional API server admission checks for reviewed TLS server Pods in designated namespaces. |
 | `dashboard.go`, `internal/history` | Atomic latest snapshot, private HTTP routes, scoped SQL storage, migration and retention. |
 | `web/` | Local React assets, filtering, details, theme preference, synthetic preview and tests. |
+
+## Trust boundaries
+
+The scanner inventories Istio and Linkerd sidecars with its existing Pod
+list permission. The [Minikube mesh test](docs/service-mesh.md) collects
+route evidence separately. A sampled route and a Service TLS probe describe
+different connections. Only the latter enters endpoint readiness and policy
+status.
+
+The [admission profile](docs/namespace-enforcement.md) runs in the Kubernetes
+API server. It checks Pod requests independently of scanner availability and
+the latest audit result. An administrator reviews the allowed images and
+startup settings. The TLS listener in the approved image must reject unwanted
+handshakes. Existing Pods and outside endpoints require separate checks.
 
 ## Failure boundaries
 
