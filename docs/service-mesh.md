@@ -43,23 +43,66 @@ ambient mesh coverage or the posture of any other version or workload.
   unrecognized group **Unknown**. Neither source affects the endpoint score,
   coverage or `PQCTransportPolicy`. Missing route evidence is no assurance.
 
-To inspect the stored examples **offline**, from the repository root with
-Go 1.26+ installed, run the following. Omit `--output text` to see the JSON.
+### Inspect the samples without a cluster
+
+Install [Go 1.26 or newer](https://go.dev/doc/install) and run this from
+the repository root. The command works unchanged in Bash, zsh and PowerShell.
+Go may fetch dependencies on the first run. Reading an existing file
+requires neither Kubernetes access nor the PowerShell test runner.
 
 ```sh
 go run ./cmd/kubepqc --mesh-evidence docs/mesh-samples.json --output text
 ```
 
+Expect three `Mesh-Observed` rows with `X25519MLKEM768` and `PQC discovered`.
+Readiness is **not rated** because these records contain no live endpoint
+probes. Omit `--output text` for JSON. To inspect your own saved result,
+replace `docs/mesh-samples.json` with its path.
+
 ## Reproduce the test
 
-Use an isolated Minikube with the active context already named `minikube`,
-a Linux Docker engine, PowerShell 7.4+, kubectl, Go and Helm. Use a fresh
-profile without injection by default. Allow time for pulls from the public
-registries. Only the selected mesh needs to be installed. If you have it
-already, skip its installation. **Do not run these installation commands
-on an existing shared control plane.** They create cluster-wide CRDs, RBAC
-and admission webhooks. Use the same PowerShell session for the steps below.
+The **live mesh test** runs `mesh.ps1` to create disposable Pods, collect
+evidence and check the result. It requires PowerShell 7.4 or newer even
+when launched from Bash. Install `pwsh` for your host using Microsoft's
+[Ubuntu](https://learn.microsoft.com/en-us/powershell/scripting/install/install-ubuntu),
+[other Linux](https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell-on-linux),
+[macOS](https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell-on-macos)
+or [Windows](https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell-on-windows)
+instructions. The CLI and the Helm chart work independently of this runner.
 
+Start with the [installation prerequisites](operator-guide.md#1-check-prerequisites)
+and Go 1.26+. Use a fresh, isolated Minikube profile and active context
+both named `minikube`, with default injection off. Docker must build Linux
+containers for the same architecture as the Minikube node. The image build
+and initial pulls require registry access.
+
+Run commands from the repository root in one terminal. Choose **Bash**
+on Linux and macOS (type `bash` first if using zsh) or **PowerShell** in
+`pwsh`. Start with the matching helpers below. Stop on any error. Install
+only the mesh you intend to test. If already installed, skip its install
+commands and run just the test. **Use a dedicated lab cluster.** The
+installation creates cluster-wide CRDs, RBAC and admission webhooks.
+
+```bash
+check_minikube() {
+  local current
+  current="$(kubectl config current-context </dev/null)" || return 1
+  test "$current" = minikube || {
+    echo 'Expected minikube.' >&2
+    return 1
+  }
+}
+lab_helm() { check_minikube && helm --kube-context minikube "$@"; }
+lab_kubectl() { check_minikube && kubectl --context=minikube "$@"; }
+lab_mesh() {
+  pwsh -NoProfile -File ./test/integration/minikube/mesh.ps1 \
+    -Scanner ./bin/kubepqc-mesh "$@"
+}
+pwsh -NoProfile -Command 'if ($PSVersionTable.PSVersion -lt [version]"7.4") { exit 1 }' &&
+  lab_kubectl get nodes &&
+  mkdir -p ./bin &&
+  go build -o ./bin/kubepqc-mesh ./cmd/kubepqc
+```
 ```powershell
 $ErrorActionPreference = 'Stop'
 function Assert-Minikube {
@@ -77,9 +120,10 @@ function Invoke-LabKubectl {
     if ($LASTEXITCODE) { throw 'kubectl failed.' }
 }
 Invoke-LabKubectl get nodes
-go build -o ./bin/kubepqc-mesh.exe ./cmd/kubepqc
+$scanner = if ($IsWindows) { './bin/kubepqc-mesh.exe' } else { './bin/kubepqc-mesh' }
+New-Item -ItemType Directory -Force ./bin | Out-Null
+go build -o $scanner ./cmd/kubepqc
 if ($LASTEXITCODE) { throw 'Build failed.' }
-$scanner = './bin/kubepqc-mesh.exe'
 ```
 
 ### Istio sidecars
@@ -89,10 +133,24 @@ The lab uses explicit injection on two Pods and a namespaced
 [STRICT policy](https://istio.io/latest/docs/ops/configuration/traffic-management/tls-configuration/).
 Strict mTLS requires authentication. The group is a separate observation.
 
+```bash
+lab_helm repo add istio https://blob.istio.io/istio-release/charts &&
+  lab_helm install istio-base istio/base --version 1.32.1 \
+    -n istio-system --create-namespace --set defaultRevision=default &&
+  lab_helm install istiod istio/istiod --version 1.32.1 -n istio-system --wait
+```
 ```powershell
 Invoke-LabHelm repo add istio https://blob.istio.io/istio-release/charts
 Invoke-LabHelm install istio-base istio/base --version 1.32.1 -n istio-system --create-namespace --set defaultRevision=default
 Invoke-LabHelm install istiod istio/istiod --version 1.32.1 -n istio-system --wait
+```
+
+Run the test and save the observed route for offline review.
+
+```bash
+lab_mesh -Mesh istio -Build -EvidenceFile ./bin/istio.json
+```
+```powershell
 ./test/integration/minikube/mesh.ps1 -Mesh istio -Build -Scanner $scanner -EvidenceFile ./bin/istio.json
 ```
 
@@ -104,27 +162,55 @@ passes the setting to injected proxies. The script checks both new sidecars.
 Do not set the variable twice via proxy metadata. The commands below assume
 the exact fresh install above, with no custom values.
 
+```bash
+lab_helm upgrade istiod istio/istiod --version 1.32.1 -n istio-system \
+  --set env.COMPLIANCE_POLICY=pqc --wait &&
+  lab_mesh -Mesh istio -RequireIstioPQC -EvidenceFile ./bin/istio-pqc.json
+```
 ```powershell
 Invoke-LabHelm upgrade istiod istio/istiod --version 1.32.1 -n istio-system --set env.COMPLIANCE_POLICY=pqc --wait
 ./test/integration/minikube/mesh.ps1 -Mesh istio -RequireIstioPQC -Scanner $scanner -EvidenceFile ./bin/istio-pqc.json
 ```
 
 To undo the experiment, roll back to the revision recorded before the
-upgrade. For the fresh install above use
-`Invoke-LabHelm rollback istiod 1 -n istio-system --wait`. Recreate test
+upgrade. Revision 1 applies only to the fresh install above. Recreate test
 Pods after changes to injection settings.
+
+```bash
+lab_helm rollback istiod 1 -n istio-system --wait
+```
+```powershell
+Invoke-LabHelm rollback istiod 1 -n istio-system --wait
+```
 
 ### Linkerd sidecars
 
 Install the [Linkerd CLI for edge-26.12.3](https://github.com/linkerd/linkerd2/releases/tag/edge-26.12.3)
 as `linkerd`. Verify its release checksum. The following example assumes
 [Gateway API](https://linkerd.io/docs/features/gateway-api/) is absent.
-Skip the first command if a compatible version is installed. Keep generated
-identity material out of logs, files and Git. The helper pipes the rendered
-control plane directly to the selected API server.
+Skip this step if a compatible version is installed.
 
+```bash
+lab_kubectl create -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.5.1/standard-install.yaml
+```
 ```powershell
 Invoke-LabKubectl create -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.5.1/standard-install.yaml
+```
+
+Keep generated identity material out of logs, files and Git. The helper
+pipes the rendered control plane directly to the selected API server.
+
+```bash
+install_lab_linkerd() (
+  set -o pipefail
+  check_minikube || return 1
+  linkerd --context=minikube install "$@" | lab_kubectl create -f - -o name
+)
+install_lab_linkerd --crds &&
+  install_lab_linkerd &&
+  lab_kubectl -n linkerd wait --for=condition=Available deployments --all --timeout=3m
+```
+```powershell
 function Install-LabLinkerd {
     Assert-Minikube
     $manifest = linkerd --context=minikube install @args
@@ -136,6 +222,14 @@ function Install-LabLinkerd {
 Install-LabLinkerd --crds
 Install-LabLinkerd
 Invoke-LabKubectl -n linkerd wait --for=condition=Available deployments --all --timeout=3m
+```
+
+Run the test with the Linkerd sidecars.
+
+```bash
+lab_mesh -Mesh linkerd -Build -EvidenceFile ./bin/linkerd.json
+```
+```powershell
 ./test/integration/minikube/mesh.ps1 -Mesh linkerd -Build -Scanner $scanner -EvidenceFile ./bin/linkerd.json
 ```
 
@@ -208,6 +302,17 @@ read-only and enables both discovery and import. Every record must match
 the **scan namespace** unless cluster-wide scanning is already authorized.
 An ephemeral lab namespace differs from a production scan namespace.
 Inspect those samples offline. Never widen access just to import a file.
+
+To preview the wiring on any host with Helm, use the command below in
+Bash, zsh or PowerShell. It [renders locally](https://helm.sh/docs/helm/helm_template/)
+without creating resources. Look for `--discover`, the `--mesh-evidence`
+path and the `routes.json` key under the `mesh-observations` ConfigMap
+volume. This checks how a release in `pqc-guide` would read observations
+from `default`. It does not import the three example namespaces.
+
+```sh
+helm template guide ./charts/kubepqc -n pqc-guide --set scanner.namespace=default --set scanner.meshEvidenceConfigMap=mesh-observations --show-only templates/deployment.yaml
+```
 
 Restrict ConfigMap and file writes to trusted collectors. Each scan rereads
 the file after discovery. Allow time for Kubernetes to refresh projected

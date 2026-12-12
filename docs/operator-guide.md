@@ -21,12 +21,18 @@ after the prerequisites.
 
 ### 1. Check prerequisites
 
+- Follow [Platform setup](platforms.md) for [Ubuntu and Debian](platforms.md#ubuntu-and-debian),
+  [other Linux distributions](platforms.md#other-linux-distributions),
+  [macOS](platforms.md#macos), [other Unix systems](platforms.md#other-unix-systems)
+  or [Windows](platforms.md#windows).
 - Install [Git](https://git-scm.com/downloads/), [Docker](https://docs.docker.com/get-docker/)
   with Linux containers, [Helm](https://helm.sh/docs/intro/install/) 3.8+ or 4,
   [kubectl](https://kubernetes.io/docs/tasks/tools/) and
   [Minikube](https://minikube.sigs.k8s.io/docs/start/). Start Docker.
-- Use Bash or [PowerShell 7.4+](https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell).
-  Keep the same terminal open for all steps. Stop on any error.
+- Choose **Bash** for Linux and macOS or **PowerShell 7.4+** for Windows.
+  Run `bash` first if your shell is zsh or sh. Run one command block per
+  step, in the same terminal, so the guard functions remain available.
+  Stop on any error.
 - Use an isolated, running Minikube cluster. The profile and active
   Kubernetes context must both be named `minikube`. Review
   [permissions](../charts/kubepqc/README.md#rbac) and scan only authorized
@@ -109,7 +115,8 @@ if ($LASTEXITCODE) { throw 'Image load failed.' }
 
 ### 5. Choose the scan namespace
 
-Save this as `pqc-guide.yaml` in the repository root. Keep the local file
+Save the YAML below as `pqc-guide.yaml` in the repository root. On Linux
+or macOS, use a text editor such as `nano pqc-guide.yaml`. Keep the local file
 out of version control. The image tag must match the one you loaded.
 `Never` tells Kubernetes to use the local copy.
 
@@ -173,6 +180,7 @@ Invoke-GuideKubectl -n pqc-guide port-forward --address=127.0.0.1 service/guide-
 
 Keep the tunnel open and visit [http://127.0.0.1:8080/](http://127.0.0.1:8080/).
 Ctrl+C stops the tunnel. The scanner continues running in Minikube.
+For a remote development VM, use [SSH forwarding](platforms.md#other-unix-systems).
 
 **The dashboard has no login.** Anyone with access can read the entire
 scan and available history. Keep it private, restrict access to exports

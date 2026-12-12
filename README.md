@@ -11,12 +11,15 @@ do not contain the React console, the new flags or the PostgreSQL history API.
 
 | Start here | What you will learn |
 | --- | --- |
+| [Platform setup](docs/platforms.md) | Prepare Ubuntu, Debian, other Linux distributions, macOS, a Unix-hosted VM or Windows. |
 | [Operator guide](docs/operator-guide.md) | Install with Helm, choose [chart values](docs/operator-guide.md#helm-values), read a scan and fix a TLS finding. |
 | [Optional Minikube tutorial](docs/tutorial.md) | Compare classical, mixed and hybrid-only Services, remediate them and verify the next scan. |
 | [Istio and Linkerd](docs/service-mesh.md) | Distinguish sidecar enrollment from a measured proxy-to-proxy handshake. |
 | [Namespace policies](docs/namespace-enforcement.md) | Audit endpoints, restrict Pod admission and test rejection in a dedicated namespace. |
 
-Open `docs/index.html` in a browser to read the guides offline.
+Use Bash on Linux and macOS or PowerShell on Windows for installation
+and the three-Service tutorial. Open `docs/index.html` in a browser to
+read the guides offline.
 See [Maintain the documentation site](site/README.md) to update the guides or enable GitHub Pages.
 
 ## Investigate a namespace

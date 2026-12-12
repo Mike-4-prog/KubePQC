@@ -30,6 +30,7 @@
     <aside id="sidebar">
       <nav aria-label="Documentation"><h2>Getting started</h2>
 <a href="#overview"><svg class="icon home" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 3l9 7v10H15v-7H9v7H3z"/></svg>Overview</a>
+<a href="#platforms"><svg class="icon monitor" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3.5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2ZM12 17.5v3M8 20.5h8"/></svg>Platform setup</a>
 <a href="#installation"><svg class="icon download" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Installation</a>
 <a href="#dashboard"><svg class="icon dashboard" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h7v9H3zM14 4h7v5h-7zM14 13h7v7h-7zM3 17h7v3H3z"/></svg>Dashboard tour</a>
 <a href="#tutorial"><svg class="icon terminal" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3zM7 9l3 3-3 3m6 0h4"/></svg>Hands-on tutorial</a>
@@ -88,7 +89,182 @@
           <figcaption><span>Sample data · 13 of 14 paths assessed. The remaining path is outside the score.</span> <a href="#dashboard">View dashboard tour <svg class="icon arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></figcaption>
         </figure>
       </article>
-      <article class="guide" id="installation" data-title="Installation">
+      <article class="guide" id="platforms" data-title="Platform setup">
+<div class="reading">
+<div class="eyebrow"><svg class="icon monitor" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3.5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2ZM12 17.5v3M8 20.5h8"/></svg> Getting started</div><h1>Platform setup</h1>
+<p>Choose the computer that will run Docker, Minikube and your terminal.
+The Helm installation and three-Service tutorial run in <strong>Bash</strong> on Linux
+and macOS or <strong>PowerShell</strong> on Windows. The dashboard works the same way
+in a browser on all three platforms.</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>Host</th>
+<th>Start here</th>
+<th>Use these examples</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ubuntu or Debian</td>
+<td><a href="#platforms-ubuntu-and-debian">APT packages</a></td>
+<td>Bash</td>
+</tr>
+<tr>
+<td>Fedora, RHEL, Arch, openSUSE or Alpine</td>
+<td><a href="#platforms-other-linux-distributions">Linux packages</a></td>
+<td>Bash</td>
+</tr>
+<tr>
+<td>macOS on Intel or Apple Silicon</td>
+<td><a href="#platforms-macos">Homebrew</a></td>
+<td>Bash</td>
+</tr>
+<tr>
+<td>FreeBSD or another Unix host</td>
+<td><a href="#platforms-other-unix-systems">Linux VM</a></td>
+<td>Bash inside the VM</td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><a href="#platforms-windows">Windows tools</a></td>
+<td>PowerShell 7.4+</td>
+</tr>
+</tbody>
+</table></div>
+<p>All paths use <strong>Git</strong>, <strong>Docker with Linux containers</strong>, <strong>kubectl</strong>,
+<strong>Helm 3.8+ or 4</strong> and <strong>Minikube</strong>. The Bash tutorial also uses
+<a href="https://jqlang.org/download/"><strong>jq</strong></a> 1.6+ and <strong>OpenSSL</strong>. The package
+commands below include these. Docker builds the console and Go scanner, so
+you can skip installing Node.js and Go on the host for both paths.</p>
+<h2 id="platforms-ubuntu-and-debian">Ubuntu and Debian</h2>
+<p>Install the shell tools from your distribution. Use an account with package
+installation rights. Run the rest of the guide as your normal user.</p>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">sudo<span class="w"> </span>apt-get<span class="w"> </span>update
+sudo<span class="w"> </span>apt-get<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>bash<span class="w"> </span>ca-certificates<span class="w"> </span>curl<span class="w"> </span>git<span class="w"> </span>jq<span class="w"> </span>openssl</code></pre></div>
+<ol>
+<li>Install Docker Engine for <a href="https://docs.docker.com/engine/install/ubuntu/">Ubuntu</a>
+or <a href="https://docs.docker.com/engine/install/debian/">Debian</a>. If Docker already
+works, keep the current installation. Confirm that your user can run
+<code>docker info</code> with the intended local engine.</li>
+<li>Install <a href="https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/">kubectl for Linux</a>
+and <a href="https://helm.sh/docs/intro/install/">Helm</a>. On Ubuntu with Snap
+enabled, the following is one option for a fresh machine. Skip tools
+you already have. The <a href="https://snapcraft.io/kubectl">kubectl</a> and
+<a href="https://snapcraft.io/helm">Helm</a> snaps use classic confinement.</li>
+</ol>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">sudo<span class="w"> </span>snap<span class="w"> </span>install<span class="w"> </span>kubectl<span class="w"> </span>--classic
+sudo<span class="w"> </span>snap<span class="w"> </span>install<span class="w"> </span>helm<span class="w"> </span>--classic</code></pre></div>
+<ol start="3">
+<li>Follow <a href="https://minikube.sigs.k8s.io/docs/start/">Minikube for Linux</a>
+and select the stable package for your CPU. Choose <code>amd64</code> for
+<code>x86_64</code> or <code>arm64</code> for <code>aarch64</code>. Use <code>uname -m</code> to check.</li>
+<li>Continue to <a href="#platforms-check-your-tools">Check your tools</a>.</li>
+</ol>
+<h2 id="platforms-other-linux-distributions">Other Linux distributions</h2>
+<p>Run <strong>only</strong> the block for your distribution. If a package is unavailable
+in your enabled repositories, use your distribution's package catalog or
+the <a href="https://jqlang.org/download/">jq downloads</a>. Alpine's <code>apk</code> example
+runs as root for package installation only.</p>
+<p><strong>Fedora and RHEL-family systems</strong> with DNF</p>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">sudo<span class="w"> </span>dnf<span class="w"> </span>install<span class="w"> </span>bash<span class="w"> </span>ca-certificates<span class="w"> </span>curl<span class="w"> </span>git<span class="w"> </span>jq<span class="w"> </span>openssl</code></pre></div>
+<p><strong>Arch Linux</strong> with Pacman</p>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">sudo<span class="w"> </span>pacman<span class="w"> </span>-S<span class="w"> </span>--needed<span class="w"> </span>bash<span class="w"> </span>ca-certificates<span class="w"> </span>curl<span class="w"> </span>git<span class="w"> </span>jq<span class="w"> </span>openssl</code></pre></div>
+<p><strong>openSUSE</strong> with Zypper</p>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">sudo<span class="w"> </span>zypper<span class="w"> </span>install<span class="w"> </span>bash<span class="w"> </span>ca-certificates<span class="w"> </span>curl<span class="w"> </span>git<span class="w"> </span>jq<span class="w"> </span>openssl</code></pre></div>
+<p><strong>Alpine Linux</strong> with APK</p>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">apk<span class="w"> </span>add<span class="w"> </span>bash<span class="w"> </span>ca-certificates<span class="w"> </span>curl<span class="w"> </span>git<span class="w"> </span>jq<span class="w"> </span>openssl</code></pre></div>
+<p>Install a <a href="https://docs.docker.com/engine/install/">Docker engine</a> supported
+by your distribution, <a href="https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/">kubectl</a>,
+<a href="https://helm.sh/docs/intro/install/">Helm</a> and
+<a href="https://minikube.sigs.k8s.io/docs/start/">Minikube</a>. Pick the Linux build
+matching the host CPU. The package list covers shell dependencies only.
+Check that the container runtime and Minikube driver work on your host,
+especially on minimal distributions. If they do not, use a Linux VM.
+Continue to <a href="#platforms-check-your-tools">Check your tools</a>.</p>
+<h2 id="platforms-macos">macOS</h2>
+<p>Start <a href="https://docs.docker.com/desktop/setup/install/mac-install/">Docker Desktop</a>
+for your Mac's CPU. With <a href="https://brew.sh/">Homebrew</a> available, install
+the missing command-line tools. If Docker Desktop already provides a
+compatible kubectl, omit <code>kubernetes-cli</code>.</p>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">brew<span class="w"> </span>install<span class="w"> </span>git<span class="w"> </span>jq<span class="w"> </span>openssl@3<span class="w"> </span>kubernetes-cli<span class="w"> </span>helm<span class="w"> </span>minikube
+<span class="nb">export</span><span class="w"> </span><span class="nv">PATH</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>brew<span class="w"> </span>--prefix<span class="w"> </span>openssl@3<span class="k">)</span><span class="s2">/bin:</span><span class="nv">$PATH</span><span class="s2">"</span>
+bash</code></pre></div>
+<p>The export selects <a href="https://formulae.brew.sh/formula/openssl@3">Homebrew OpenSSL</a>
+for this terminal. Repeat the export in new lab terminals. The final
+command starts Bash from zsh. On Apple Silicon keep the Docker build and
+Minikube node on the same architecture, normally <code>linux/arm64</code>. A forced
+<code>linux/amd64</code> build can cause an <code>exec format error</code>.
+Continue to <a href="#platforms-check-your-tools">Check your tools</a>.</p>
+<h2 id="platforms-other-unix-systems">Other Unix systems</h2>
+<p>If the host lacks a supported <a href="https://minikube.sigs.k8s.io/docs/drivers/">Minikube driver</a>
+or Linux container engine, run a Linux VM and follow the
+<a href="#platforms-ubuntu-and-debian">Ubuntu instructions</a> inside it. Keep Docker, the Git
+checkout, Minikube and both terminals in that VM. This also avoids mixing
+BSD utilities with Linux-only tools. Open the dashboard in the VM's
+browser, or use SSH local forwarding to the VM's loopback address.</p>
+<p>For a headless VM, start the guide's port-forward in the guest first.
+On your workstation, replace <code>user@vm-host</code> with your SSH destination.
+Use one of these commands, keeping the SSH session open.</p>
+<p><strong>Helm installation</strong> on port 8080</p>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">ssh<span class="w"> </span>-N<span class="w"> </span>-L<span class="w"> </span><span class="m">127</span>.0.0.1:8080:127.0.0.1:8080<span class="w"> </span>user@vm-host</code></pre></div>
+<p><strong>Tutorial</strong> on port 18081</p>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">ssh<span class="w"> </span>-N<span class="w"> </span>-L<span class="w"> </span><span class="m">127</span>.0.0.1:18081:127.0.0.1:18081<span class="w"> </span>user@vm-host</code></pre></div>
+<p>Use the same loopback URL as in the guide. Stop the SSH connection with
+Ctrl+C. Keep the dashboard bound to loopback because it has no login.</p>
+<h2 id="platforms-windows">Windows</h2>
+<p>Use <a href="https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell-on-windows">PowerShell 7.4+</a>,
+<a href="https://git-scm.com/downloads/win">Git</a>, <a href="https://docs.docker.com/desktop/setup/install/windows-install/">Docker Desktop</a>
+in Linux container mode, <a href="https://kubernetes.io/docs/tasks/tools/install-kubectl-windows/">kubectl</a>,
+<a href="https://helm.sh/docs/intro/install/">Helm</a> and
+<a href="https://minikube.sigs.k8s.io/docs/start/">Minikube</a>. Open a fresh
+PowerShell terminal after installation. The PowerShell tutorial builds
+its test certificates with .NET and reads JSON with PowerShell.</p>
+<p>For a Linux environment in WSL 2, follow the Linux steps inside the same
+distribution, including kubectl and Minikube. Verify Docker integration
+there. Keep both terminals in the same environment.</p>
+<h2 id="platforms-check-your-tools">Check your tools</h2>
+<p>Start Docker. In a Linux terminal running <code>sh</code>, <code>dash</code> or <code>zsh</code>, enter
+<code>bash</code> first. Choose the <strong>Bash</strong> or <strong>PowerShell</strong> tab in the guide.
+The site remembers your choice. When reading Markdown, use only the
+block matching your shell.</p>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">bash<span class="w"> </span>--version
+git<span class="w"> </span>--version
+docker<span class="w"> </span>info<span class="w"> </span>--format<span class="w"> </span><span class="s1">'{{.OSType}}/{{.Architecture}}'</span>
+kubectl<span class="w"> </span>version<span class="w"> </span>--client
+helm<span class="w"> </span>version<span class="w"> </span>--short
+minikube<span class="w"> </span>version
+jq<span class="w"> </span>--version
+openssl<span class="w"> </span>version</code></pre><pre data-lang="powershell"><code class="language-powershell"><span class="nv">$PSVersionTable</span><span class="p">.</span><span class="n">PSVersion</span>
+<span class="n">git</span> <span class="p">-</span><span class="n">-version</span>
+<span class="n">docker</span> <span class="n">info</span> <span class="p">-</span><span class="n">-format</span> <span class="s1">'{{.OSType}}/{{.Architecture}}'</span>
+<span class="n">kubectl</span> <span class="n">version</span> <span class="p">-</span><span class="n">-client</span>
+<span class="n">helm</span> <span class="n">version</span> <span class="p">-</span><span class="n">-short</span>
+<span class="n">minikube</span> <span class="n">version</span></code></pre></div>
+
+<p>Expect a version for each installed tool and <code>linux/</code> followed by the
+Docker server architecture. Fix any missing tool or Docker permission
+error before continuing. Use a <a href="https://kubernetes.io/releases/version-skew-policy/#kubectl">kubectl version compatible with your API
+server</a>.</p>
+<p>Prepare an <strong>isolated, running</strong> <a href="https://minikube.sigs.k8s.io/docs/start/">Minikube cluster</a>
+using the default profile and <a href="https://minikube.sigs.k8s.io/docs/drivers/docker/">Docker driver</a>.
+Use the same user and terminal environment for Docker, Helm and kubectl.
+Check the active context in <strong>each</strong> terminal.</p>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">kubectl<span class="w"> </span>config<span class="w"> </span>current-context</code></pre><pre data-lang="powershell"><code class="language-powershell"><span class="n">kubectl</span> <span class="n">config</span> <span class="n">current-context</span></code></pre></div>
+
+<p>Continue only when the exact output is <code>minikube</code>. Stop on any other
+context or an error. Choose one path from here.</p>
+<ul>
+<li><a href="#installation-2-get-the-source">Install with Helm</a> to inspect existing Services.</li>
+<li><a href="#tutorial">Run the tutorial</a> for a disposable three-Service namespace.
+It creates its own Helm release.</li>
+<li><a href="#meshes">Test service meshes</a> for proxy-to-proxy evidence.
+This separate integration test has additional requirements.</li>
+</ul>
+
+<nav class="pager" aria-label="Previous and next"><a href="#overview"><svg class="icon back" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Overview</a><a href="#installation">Installation <svg class="icon arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></nav>
+</div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#platforms-ubuntu-and-debian">Ubuntu and Debian</a><a href="#platforms-other-linux-distributions">Other Linux distributions</a><a href="#platforms-macos">macOS</a><a href="#platforms-other-unix-systems">Other Unix systems</a><a href="#platforms-windows">Windows</a><a href="#platforms-check-your-tools">Check your tools</a></nav></article>
+<article class="guide" id="installation" data-title="Installation">
 <div class="reading">
 <div class="eyebrow"><svg class="icon download" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg> Getting started</div><h1>Installation</h1>
 <p>Install a scanner in <code>pqc-guide</code>, inspect the <code>default</code> namespace and open
@@ -97,12 +273,18 @@ the dashboard on your computer. For three predictable TLS examples, the
 after the prerequisites.</p>
 <h2 id="installation-1-check-prerequisites">1. Check prerequisites</h2>
 <ul>
+<li>Follow <a href="#platforms">Platform setup</a> for <a href="#platforms-ubuntu-and-debian">Ubuntu and Debian</a>,
+<a href="#platforms-other-linux-distributions">other Linux distributions</a>,
+<a href="#platforms-macos">macOS</a>, <a href="#platforms-other-unix-systems">other Unix systems</a>
+or <a href="#platforms-windows">Windows</a>.</li>
 <li>Install <a href="https://git-scm.com/downloads/">Git</a>, <a href="https://docs.docker.com/get-docker/">Docker</a>
 with Linux containers, <a href="https://helm.sh/docs/intro/install/">Helm</a> 3.8+ or 4,
 <a href="https://kubernetes.io/docs/tasks/tools/">kubectl</a> and
 <a href="https://minikube.sigs.k8s.io/docs/start/">Minikube</a>. Start Docker.</li>
-<li>Use Bash or <a href="https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell">PowerShell 7.4+</a>.
-Keep the same terminal open for all steps. Stop on any error.</li>
+<li>Choose <strong>Bash</strong> for Linux and macOS or <strong>PowerShell 7.4+</strong> for Windows.
+Run <code>bash</code> first if your shell is zsh or sh. Run one command block per
+step, in the same terminal, so the guard functions remain available.
+Stop on any error.</li>
 <li>Use an isolated, running Minikube cluster. The profile and active
 Kubernetes context must both be named <code>minikube</code>. Review
 <a href="https://github.com/jasperjumelet/KubePQC/blob/main/charts/kubepqc/README.md#rbac">permissions</a> and scan only authorized
@@ -163,7 +345,8 @@ uses a profile selector. Load the image on each node that can run the scanner.</
 <span class="k">if</span> <span class="p">(</span><span class="nv">$LASTEXITCODE</span><span class="p">)</span> <span class="p">{</span> <span class="k">throw</span> <span class="s1">'Image load failed.'</span> <span class="p">}</span></code></pre></div>
 
 <h2 id="installation-5-choose-the-scan-namespace">5. Choose the scan namespace</h2>
-<p>Save this as <code>pqc-guide.yaml</code> in the repository root. Keep the local file
+<p>Save the YAML below as <code>pqc-guide.yaml</code> in the repository root. On Linux
+or macOS, use a text editor such as <code>nano pqc-guide.yaml</code>. Keep the local file
 out of version control. The image tag must match the one you loaded.
 <code>Never</code> tells Kubernetes to use the local copy.</p>
 <div class="commands"><pre data-lang="yaml"><code class="language-yaml"><span class="nt">image</span><span class="p">:</span>
@@ -201,12 +384,13 @@ and review <a href="https://helm.sh/docs/chart_best_practices/custom_resource_de
 <div class="commands"><pre data-lang="bash"><code class="language-bash">kubectl_minikube<span class="w"> </span>-n<span class="w"> </span>pqc-guide<span class="w"> </span>port-forward<span class="w"> </span>--address<span class="o">=</span><span class="m">127</span>.0.0.1<span class="w"> </span>service/guide-kubepqc<span class="w"> </span><span class="m">8080</span>:8080</code></pre><pre data-lang="powershell"><code class="language-powershell"><span class="nb">Invoke-GuideKubectl</span> <span class="n">-n</span> <span class="n">pqc-guide</span> <span class="n">port-forward</span> <span class="p">-</span><span class="n">-address</span><span class="p">=</span><span class="n">127</span><span class="p">.</span><span class="n">0</span><span class="p">.</span><span class="n">0</span><span class="p">.</span><span class="n">1</span> <span class="n">service</span><span class="p">/</span><span class="n">guide-kubepqc</span> <span class="n">8080</span><span class="p">:</span><span class="n">8080</span></code></pre></div>
 
 <p>Keep the tunnel open and visit <a href="http://127.0.0.1:8080/">http://127.0.0.1:8080/</a>.
-Ctrl+C stops the tunnel. The scanner continues running in Minikube.</p>
+Ctrl+C stops the tunnel. The scanner continues running in Minikube.
+For a remote development VM, use <a href="#platforms-other-unix-systems">SSH forwarding</a>.</p>
 <p><strong>The dashboard has no login.</strong> Anyone with access can read the entire
 scan and available history. Keep it private, restrict access to exports
 and use separate installations for different trust boundaries.</p>
 
-<nav class="pager" aria-label="Previous and next"><a href="#overview"><svg class="icon back" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Overview</a><a href="#dashboard">Dashboard tour <svg class="icon arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></nav>
+<nav class="pager" aria-label="Previous and next"><a href="#platforms"><svg class="icon back" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Platform setup</a><a href="#dashboard">Dashboard tour <svg class="icon arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></nav>
 </div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#installation-1-check-prerequisites">1. Check prerequisites</a><a href="#installation-2-get-the-source">2. Get the source</a><a href="#installation-3-verify-the-cluster">3. Verify the cluster</a><a href="#installation-4-build-and-load-the-scanner-image">4. Build and load the scanner image</a><a href="#installation-5-choose-the-scan-namespace">5. Choose the scan namespace</a><a href="#installation-6-install-and-verify-the-release">6. Install and verify the release</a><a href="#installation-7-open-the-dashboard">7. Open the dashboard</a></nav></article>
 <article class="guide" id="dashboard" data-title="Dashboard tour">
 <div class="reading">
@@ -352,16 +536,19 @@ Service in each posture shown below, a score of <strong>58/100</strong> and poli
 <code>Hybrid-Required</code>, the score was <strong>100/100</strong> and the phase was <code>Compliant</code>.
 These results apply to the demo server profiles in this checkout.</p>
 <h2 id="tutorial-what-you-need">What you need</h2>
-<p>Check the <a href="#installation-1-check-prerequisites">installation prerequisites</a>.
+<p>Follow <a href="#platforms">Platform setup</a> for the commands for your system.
 The lab installs its own scanner. Skip the regular Helm installation.</p>
 <ul>
 <li>Use an isolated Minikube cluster with the <code>minikube</code> context active,
 the default <code>cluster.local</code> DNS suffix and no automatic mesh injection in
 the lab namespace. Keep sensitive workloads out of this cluster. One
 Service deliberately accepts classical TLS 1.2.</li>
-<li>Install PowerShell 7.4 or newer (<code>pwsh</code>) even when running from Bash.
-The build also needs Docker with Linux containers, Minikube on <code>PATH</code>
-and access to the build dependencies.</li>
+<li><strong>Linux and macOS</strong> use <a href="https://github.com/jasperjumelet/KubePQC/blob/main/test/integration/minikube/tutorial.sh">the Bash script</a>
+with Bash 3.2+, jq 1.6+ and OpenSSL. Run <code>bash</code> first if you use zsh.
+<strong>Windows</strong> uses <a href="https://github.com/jasperjumelet/KubePQC/blob/main/test/integration/minikube/tutorial.ps1">the PowerShell script</a>
+with PowerShell 7.4+. Follow one set of commands throughout.</li>
+<li>Both paths need Git, Docker with Linux containers, Helm, kubectl,
+Minikube on <code>PATH</code> and access to the build dependencies.</li>
 <li>You need permission to create, read and delete a fresh namespace, install a
 namespace-scoped Helm release, create a TLS Secret and demo workloads,
 patch and watch Deployments, forward ports and read the
@@ -376,31 +563,34 @@ Run all script commands from the repository root.</p>
 <span class="nb">Set-Location</span> <span class="n">KubePQC</span></code></pre></div>
 
 <h2 id="tutorial-1-keep-the-lab-open-for-inspection">1. Keep the lab open for inspection</h2>
-<p>In <strong>terminal 1</strong>, use <code>Deploy</code>. It creates <code>kubepqc-tutorial</code> and refuses
+<p>In <strong>terminal 1</strong>, deploy the lab. It creates <code>kubepqc-tutorial</code> and refuses
 to reuse an existing namespace. Wait for the table of three Services and
 the message <strong>Hybrid KEX readiness 58/100</strong>.</p>
-<div class="commands"><pre data-lang="bash"><code class="language-bash">pwsh<span class="w"> </span>-NoProfile<span class="w"> </span>-File<span class="w"> </span>./test/integration/minikube/tutorial.ps1<span class="w"> </span>-Action<span class="w"> </span>Deploy<span class="w"> </span>-Build</code></pre><pre data-lang="powershell"><code class="language-powershell"><span class="p">./</span><span class="n">test</span><span class="p">/</span><span class="n">integration</span><span class="p">/</span><span class="n">minikube</span><span class="p">/</span><span class="n">tutorial</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-Action</span> <span class="n">Deploy</span> <span class="n">-Build</span></code></pre></div>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">bash<span class="w"> </span>test/integration/minikube/tutorial.sh<span class="w"> </span>deploy<span class="w"> </span>--build</code></pre><pre data-lang="powershell"><code class="language-powershell"><span class="p">./</span><span class="n">test</span><span class="p">/</span><span class="n">integration</span><span class="p">/</span><span class="n">minikube</span><span class="p">/</span><span class="n">tutorial</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-Action</span> <span class="n">Deploy</span> <span class="n">-Build</span></code></pre></div>
 
-<p>The <a href="https://github.com/jasperjumelet/KubePQC/blob/main/test/integration/minikube/tutorial.ps1">script</a> checks the active
-context before every cluster command. If the context changes it stops,
-including during cleanup. It never switches contexts.</p>
-<p><code>-Build</code> builds the <a href="https://github.com/jasperjumelet/KubePQC/blob/main/Dockerfile">demo and scanner images</a> locally and
+<p>Both scripts check the active context before every cluster command.
+If the context changes they stop, including during cleanup.</p>
+<p><code>--build</code> in Bash or <code>-Build</code> in PowerShell builds the <a href="https://github.com/jasperjumelet/KubePQC/blob/main/Dockerfile">demo and scanner images</a> locally and
 <a href="https://minikube.sigs.k8s.io/docs/commands/image/">loads them into Minikube</a>
-under <code>kubepqc:tutorial-demo</code> and <code>kubepqc:tutorial-scanner</code>. Omit <code>-Build</code> if
+under <code>kubepqc:tutorial-demo</code> and <code>kubepqc:tutorial-scanner</code>. Omit the build flag if
 both images from this checkout are already loaded. The Pods use <code>Never</code> as
 their pull policy. The script leaves these images available for the next run.</p>
 <p>If the <a href="https://github.com/jasperjumelet/KubePQC/blob/main/charts/kubepqc/crds/security.kubepqc.io_pqctransportpolicies.yaml">PQCTransportPolicy CRD</a>
-is already installed, you can append <code>-AuditPolicy</code> to <code>Deploy</code> or <code>Run</code>.
+is already installed, you can append <code>--audit-policy</code> in Bash or
+<code>-AuditPolicy</code> in PowerShell to the deploy or automated run command.
 This additionally checks the CRD, creates the namespaced <code>strict</code>
 audit policy and grants the scanner <code>list</code> on policies and <code>update</code> on their
 status. Helm skips CRD installation in this lab. The audit should read
 <code>NonCompliant</code> before remediation and <code>Compliant</code> afterwards.</p>
 <p>Helm installs release <code>lab</code> with a five-second interval between scans.
 Each server uses the same one-day ECDSA test certificate with all three
-Service DNS names. The script generates a temporary CA in memory and passes
-only its public certificate to the scanner. The server private key goes to
-the namespace's <code>tutorial-tls</code> Secret. Never reuse these credentials.</p>
-<p>In <strong>terminal 2</strong>, start the tunnel and leave it running.</p>
+Service DNS names. Bash creates the test keys in a private temporary
+directory and removes the files after use. PowerShell generates the keys
+in memory. Only the public CA certificate goes to the scanner. The server
+private key goes to the namespace's <code>tutorial-tls</code> Secret. Never reuse
+these credentials.</p>
+<p>In <strong>terminal 2</strong>, start the tunnel and leave it running. For a headless
+Linux VM, also set up <a href="#platforms-other-unix-systems">SSH forwarding</a>.</p>
 <div class="commands"><pre data-lang="bash"><code class="language-bash"><span class="k">if</span><span class="w"> </span><span class="o">[[</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>kubectl<span class="w"> </span>config<span class="w"> </span>current-context<span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="o">==</span><span class="w"> </span>minikube<span class="w"> </span><span class="o">]]</span><span class="p">;</span><span class="w"> </span><span class="k">then</span>
 <span class="w">  </span>kubectl<span class="w"> </span>--context<span class="o">=</span>minikube<span class="w"> </span>-n<span class="w"> </span>kubepqc-tutorial<span class="w"> </span>port-forward<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--address<span class="o">=</span><span class="m">127</span>.0.0.1<span class="w"> </span>service/lab-kubepqc<span class="w"> </span><span class="m">18081</span>:8080
@@ -474,7 +664,7 @@ the <a href="http://127.0.0.1:18081/api/report">live report</a>, match each
 is inconclusive. A timeout does not establish rejection.</p>
 <h2 id="tutorial-3-require-hybrid-key-exchange-and-verify-again">3. Require hybrid key exchange and verify again</h2>
 <p>In <strong>terminal 1</strong>, apply the fix and wait for the updated results.</p>
-<div class="commands"><pre data-lang="bash"><code class="language-bash">pwsh<span class="w"> </span>-NoProfile<span class="w"> </span>-File<span class="w"> </span>./test/integration/minikube/tutorial.ps1<span class="w"> </span>-Action<span class="w"> </span>Remediate</code></pre><pre data-lang="powershell"><code class="language-powershell"><span class="p">./</span><span class="n">test</span><span class="p">/</span><span class="n">integration</span><span class="p">/</span><span class="n">minikube</span><span class="p">/</span><span class="n">tutorial</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-Action</span> <span class="n">Remediate</span></code></pre></div>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">bash<span class="w"> </span>test/integration/minikube/tutorial.sh<span class="w"> </span>remediate</code></pre><pre data-lang="powershell"><code class="language-powershell"><span class="p">./</span><span class="n">test</span><span class="p">/</span><span class="n">integration</span><span class="p">/</span><span class="n">minikube</span><span class="p">/</span><span class="n">tutorial</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-Action</span> <span class="n">Remediate</span></code></pre></div>
 
 <p>This replaces the arguments on <code>legacy</code> and <code>transition</code> with
 <code>["--hybrid-required"]</code>. In the <a href="https://github.com/jasperjumelet/KubePQC/blob/main/cmd/kubepqc-tls-demo/main.go">demo server</a>
@@ -496,24 +686,25 @@ The chart's optional admission rules belong in a separate workload namespace.
 They would also apply to the scanner if installed across this mixed lab.</p>
 <h2 id="tutorial-4-clean-up">4. Clean up</h2>
 <p>Stop the tunnel in <strong>terminal 2</strong> with Ctrl+C. In <strong>terminal 1</strong>, run
-<code>Cleanup</code>. This deletes the entire labeled
+the cleanup command. This deletes the entire labeled
 tutorial namespace, including the Helm release, test Secret and optional
 audit object. Keep unrelated workloads out of this namespace.</p>
-<div class="commands"><pre data-lang="bash"><code class="language-bash">pwsh<span class="w"> </span>-NoProfile<span class="w"> </span>-File<span class="w"> </span>./test/integration/minikube/tutorial.ps1<span class="w"> </span>-Action<span class="w"> </span>Cleanup</code></pre><pre data-lang="powershell"><code class="language-powershell"><span class="p">./</span><span class="n">test</span><span class="p">/</span><span class="n">integration</span><span class="p">/</span><span class="n">minikube</span><span class="p">/</span><span class="n">tutorial</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-Action</span> <span class="n">Cleanup</span></code></pre></div>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">bash<span class="w"> </span>test/integration/minikube/tutorial.sh<span class="w"> </span>cleanup</code></pre><pre data-lang="powershell"><code class="language-powershell"><span class="p">./</span><span class="n">test</span><span class="p">/</span><span class="n">integration</span><span class="p">/</span><span class="n">minikube</span><span class="p">/</span><span class="n">tutorial</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-Action</span> <span class="n">Cleanup</span></code></pre></div>
 
-<p>If <code>Deploy</code> fails after namespace creation, use <code>Cleanup</code> before retrying.
+<p>If deployment fails after namespace creation, run cleanup before retrying.
 For image errors, rebuild both images. For missing observations, inspect
 <strong>Scan details</strong>, Service DNS, network reachability and <code>scan.issues</code>.
 If the report proxy fails, check <code>services/proxy</code> access and the cluster's
 network policy implementation. Keep the dashboard bound to loopback.</p>
 <h3 id="tutorial-quick-automated-check">Quick automated check</h3>
-<p>For a separate run without dashboard inspection, <code>Run</code> chooses a fresh
+<p>For a separate run without dashboard inspection, the command chooses a fresh
 <code>kubepqc-tutorial-&lt;random&gt;</code> namespace, prints and verifies both sets of
 results and deletes that namespace on exit.</p>
-<div class="commands"><pre data-lang="bash"><code class="language-bash">pwsh<span class="w"> </span>-NoProfile<span class="w"> </span>-File<span class="w"> </span>./test/integration/minikube/tutorial.ps1<span class="w"> </span>-Action<span class="w"> </span>Run<span class="w"> </span>-Build</code></pre><pre data-lang="powershell"><code class="language-powershell"><span class="p">./</span><span class="n">test</span><span class="p">/</span><span class="n">integration</span><span class="p">/</span><span class="n">minikube</span><span class="p">/</span><span class="n">tutorial</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-Action</span> <span class="n">Run</span> <span class="n">-Build</span></code></pre></div>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">bash<span class="w"> </span>test/integration/minikube/tutorial.sh<span class="w"> </span>run<span class="w"> </span>--build</code></pre><pre data-lang="powershell"><code class="language-powershell"><span class="p">./</span><span class="n">test</span><span class="p">/</span><span class="n">integration</span><span class="p">/</span><span class="n">minikube</span><span class="p">/</span><span class="n">tutorial</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-Action</span> <span class="n">Run</span> <span class="n">-Build</span></code></pre></div>
 
-<p>If interrupted, add <code>-Namespace</code> with the exact generated name printed at
-startup to the <code>Cleanup</code> command. It checks the name prefix and ownership label.</p>
+<p>If interrupted, append <code>--namespace NAME</code> in Bash or <code>-Namespace NAME</code> in
+PowerShell to the cleanup command. Replace <code>NAME</code> with the exact generated
+name printed at startup. Cleanup checks the name prefix and ownership label.</p>
 
 <nav class="pager" aria-label="Previous and next"><a href="#dashboard"><svg class="icon back" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Dashboard tour</a><a href="#remediation">Remediation <svg class="icon arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></nav>
 </div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#tutorial-what-you-need">What you need</a><a href="#tutorial-1-keep-the-lab-open-for-inspection">1. Keep the lab open for inspection</a><a href="#tutorial-2-compare-the-three-services">2. Compare the three Services</a><a href="#tutorial-3-require-hybrid-key-exchange-and-verify-again">3. Require hybrid key exchange and verify again</a><a href="#tutorial-4-clean-up">4. Clean up</a></nav></article>
@@ -839,18 +1030,54 @@ check. A recognized classical group yields <strong>Not observed</strong>, an
 unrecognized group <strong>Unknown</strong>. Neither source affects the endpoint score,
 coverage or <code>PQCTransportPolicy</code>. Missing route evidence is no assurance.</li>
 </ul>
-<p>To inspect the stored examples <strong>offline</strong>, from the repository root with
-Go 1.26+ installed, run the following. Omit <code>--output text</code> to see the JSON.</p>
+<h3 id="meshes-inspect-the-samples-without-a-cluster">Inspect the samples without a cluster</h3>
+<p>Install <a href="https://go.dev/doc/install">Go 1.26 or newer</a> and run this from
+the repository root. The command works unchanged in Bash, zsh and PowerShell.
+Go may fetch dependencies on the first run. Reading an existing file
+requires neither Kubernetes access nor the PowerShell test runner.</p>
 <div class="commands"><pre data-lang="sh"><code class="language-sh">go<span class="w"> </span>run<span class="w"> </span>./cmd/kubepqc<span class="w"> </span>--mesh-evidence<span class="w"> </span>docs/mesh-samples.json<span class="w"> </span>--output<span class="w"> </span>text</code></pre></div>
+<p>Expect three <code>Mesh-Observed</code> rows with <code>X25519MLKEM768</code> and <code>PQC discovered</code>.
+Readiness is <strong>not rated</strong> because these records contain no live endpoint
+probes. Omit <code>--output text</code> for JSON. To inspect your own saved result,
+replace <code>docs/mesh-samples.json</code> with its path.</p>
 <h2 id="meshes-reproduce-the-test">Reproduce the test</h2>
-<p>Use an isolated Minikube with the active context already named <code>minikube</code>,
-a Linux Docker engine, PowerShell 7.4+, kubectl, Go and Helm. Use a fresh
-profile without injection by default. Allow time for pulls from the public
-registries. Only the selected mesh needs to be installed. If you have it
-already, skip its installation. <strong>Do not run these installation commands
-on an existing shared control plane.</strong> They create cluster-wide CRDs, RBAC
-and admission webhooks. Use the same PowerShell session for the steps below.</p>
-<div class="commands"><pre data-lang="powershell"><code class="language-powershell"><span class="nv">$ErrorActionPreference</span> <span class="p">=</span> <span class="s1">'Stop'</span>
+<p>The <strong>live mesh test</strong> runs <code>mesh.ps1</code> to create disposable Pods, collect
+evidence and check the result. It requires PowerShell 7.4 or newer even
+when launched from Bash. Install <code>pwsh</code> for your host using Microsoft's
+<a href="https://learn.microsoft.com/en-us/powershell/scripting/install/install-ubuntu">Ubuntu</a>,
+<a href="https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell-on-linux">other Linux</a>,
+<a href="https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell-on-macos">macOS</a>
+or <a href="https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell-on-windows">Windows</a>
+instructions. The CLI and the Helm chart work independently of this runner.</p>
+<p>Start with the <a href="#installation-1-check-prerequisites">installation prerequisites</a>
+and Go 1.26+. Use a fresh, isolated Minikube profile and active context
+both named <code>minikube</code>, with default injection off. Docker must build Linux
+containers for the same architecture as the Minikube node. The image build
+and initial pulls require registry access.</p>
+<p>Run commands from the repository root in one terminal. Choose <strong>Bash</strong>
+on Linux and macOS (type <code>bash</code> first if using zsh) or <strong>PowerShell</strong> in
+<code>pwsh</code>. Start with the matching helpers below. Stop on any error. Install
+only the mesh you intend to test. If already installed, skip its install
+commands and run just the test. <strong>Use a dedicated lab cluster.</strong> The
+installation creates cluster-wide CRDs, RBAC and admission webhooks.</p>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">check_minikube<span class="o">()</span><span class="w"> </span><span class="o">{</span>
+<span class="w">  </span><span class="nb">local</span><span class="w"> </span>current
+<span class="w">  </span><span class="nv">current</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>kubectl<span class="w"> </span>config<span class="w"> </span>current-context<span class="w"> </span>&lt;/dev/null<span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="m">1</span>
+<span class="w">  </span><span class="nb">test</span><span class="w"> </span><span class="s2">"</span><span class="nv">$current</span><span class="s2">"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span>minikube<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="o">{</span>
+<span class="w">    </span><span class="nb">echo</span><span class="w"> </span><span class="s1">'Expected minikube.'</span><span class="w"> </span>&gt;<span class="p">&amp;</span><span class="m">2</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="m">1</span>
+<span class="w">  </span><span class="o">}</span>
+<span class="o">}</span>
+lab_helm<span class="o">()</span><span class="w"> </span><span class="o">{</span><span class="w"> </span>check_minikube<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>helm<span class="w"> </span>--kube-context<span class="w"> </span>minikube<span class="w"> </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="p">;</span><span class="w"> </span><span class="o">}</span>
+lab_kubectl<span class="o">()</span><span class="w"> </span><span class="o">{</span><span class="w"> </span>check_minikube<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>kubectl<span class="w"> </span>--context<span class="o">=</span>minikube<span class="w"> </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="p">;</span><span class="w"> </span><span class="o">}</span>
+lab_mesh<span class="o">()</span><span class="w"> </span><span class="o">{</span>
+<span class="w">  </span>pwsh<span class="w"> </span>-NoProfile<span class="w"> </span>-File<span class="w"> </span>./test/integration/minikube/mesh.ps1<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-Scanner<span class="w"> </span>./bin/kubepqc-mesh<span class="w"> </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span>
+<span class="o">}</span>
+pwsh<span class="w"> </span>-NoProfile<span class="w"> </span>-Command<span class="w"> </span><span class="s1">'if ($PSVersionTable.PSVersion -lt [version]"7.4") { exit 1 }'</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span>lab_kubectl<span class="w"> </span>get<span class="w"> </span>nodes<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span>mkdir<span class="w"> </span>-p<span class="w"> </span>./bin<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span>go<span class="w"> </span>build<span class="w"> </span>-o<span class="w"> </span>./bin/kubepqc-mesh<span class="w"> </span>./cmd/kubepqc</code></pre><pre data-lang="powershell"><code class="language-powershell"><span class="nv">$ErrorActionPreference</span> <span class="p">=</span> <span class="s1">'Stop'</span>
 <span class="k">function</span> <span class="nb">Assert-Minikube</span> <span class="p">{</span>
     <span class="nv">$context</span> <span class="p">=</span> <span class="n">kubectl</span> <span class="n">config</span> <span class="n">current-context</span>
     <span class="k">if</span> <span class="p">(</span><span class="nv">$LASTEXITCODE</span> <span class="o">-ne</span> <span class="n">0</span> <span class="o">-or</span> <span class="nv">$context</span> <span class="o">-cne</span> <span class="s1">'minikube'</span><span class="p">)</span> <span class="p">{</span> <span class="k">throw</span> <span class="s1">'Expected minikube.'</span> <span class="p">}</span>
@@ -866,18 +1093,26 @@ and admission webhooks. Use the same PowerShell session for the steps below.</p>
     <span class="k">if</span> <span class="p">(</span><span class="nv">$LASTEXITCODE</span><span class="p">)</span> <span class="p">{</span> <span class="k">throw</span> <span class="s1">'kubectl failed.'</span> <span class="p">}</span>
 <span class="p">}</span>
 <span class="nb">Invoke-LabKubectl</span> <span class="n">get</span> <span class="n">nodes</span>
-<span class="n">go</span> <span class="n">build</span> <span class="n">-o</span> <span class="p">./</span><span class="n">bin</span><span class="p">/</span><span class="n">kubepqc-mesh</span><span class="p">.</span><span class="n">exe</span> <span class="p">./</span><span class="n">cmd</span><span class="p">/</span><span class="n">kubepqc</span>
-<span class="k">if</span> <span class="p">(</span><span class="nv">$LASTEXITCODE</span><span class="p">)</span> <span class="p">{</span> <span class="k">throw</span> <span class="s1">'Build failed.'</span> <span class="p">}</span>
-<span class="nv">$scanner</span> <span class="p">=</span> <span class="s1">'./bin/kubepqc-mesh.exe'</span></code></pre></div>
+<span class="nv">$scanner</span> <span class="p">=</span> <span class="k">if</span> <span class="p">(</span><span class="nv">$IsWindows</span><span class="p">)</span> <span class="p">{</span> <span class="s1">'./bin/kubepqc-mesh.exe'</span> <span class="p">}</span> <span class="k">else</span> <span class="p">{</span> <span class="s1">'./bin/kubepqc-mesh'</span> <span class="p">}</span>
+<span class="nb">New-Item</span> <span class="n">-ItemType</span> <span class="n">Directory</span> <span class="n">-Force</span> <span class="p">./</span><span class="n">bin</span> <span class="p">|</span> <span class="nb">Out-Null</span>
+<span class="n">go</span> <span class="n">build</span> <span class="n">-o</span> <span class="nv">$scanner</span> <span class="p">./</span><span class="n">cmd</span><span class="p">/</span><span class="n">kubepqc</span>
+<span class="k">if</span> <span class="p">(</span><span class="nv">$LASTEXITCODE</span><span class="p">)</span> <span class="p">{</span> <span class="k">throw</span> <span class="s1">'Build failed.'</span> <span class="p">}</span></code></pre></div>
+
 <h3 id="meshes-istio-sidecars">Istio sidecars</h3>
 <p>Follow the <a href="https://istio.io/latest/docs/setup/install/helm/">Istio Helm procedure</a>.
 The lab uses explicit injection on two Pods and a namespaced
 <a href="https://istio.io/latest/docs/ops/configuration/traffic-management/tls-configuration/">STRICT policy</a>.
 Strict mTLS requires authentication. The group is a separate observation.</p>
-<div class="commands"><pre data-lang="powershell"><code class="language-powershell"><span class="nb">Invoke-LabHelm</span> <span class="n">repo</span> <span class="n">add</span> <span class="n">istio</span> <span class="n">https</span><span class="p">://</span><span class="n">blob</span><span class="p">.</span><span class="n">istio</span><span class="p">.</span><span class="n">io</span><span class="p">/</span><span class="n">istio-release</span><span class="p">/</span><span class="n">charts</span>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">lab_helm<span class="w"> </span>repo<span class="w"> </span>add<span class="w"> </span>istio<span class="w"> </span>https://blob.istio.io/istio-release/charts<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span>lab_helm<span class="w"> </span>install<span class="w"> </span>istio-base<span class="w"> </span>istio/base<span class="w"> </span>--version<span class="w"> </span><span class="m">1</span>.32.1<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-n<span class="w"> </span>istio-system<span class="w"> </span>--create-namespace<span class="w"> </span>--set<span class="w"> </span><span class="nv">defaultRevision</span><span class="o">=</span>default<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span>lab_helm<span class="w"> </span>install<span class="w"> </span>istiod<span class="w"> </span>istio/istiod<span class="w"> </span>--version<span class="w"> </span><span class="m">1</span>.32.1<span class="w"> </span>-n<span class="w"> </span>istio-system<span class="w"> </span>--wait</code></pre><pre data-lang="powershell"><code class="language-powershell"><span class="nb">Invoke-LabHelm</span> <span class="n">repo</span> <span class="n">add</span> <span class="n">istio</span> <span class="n">https</span><span class="p">://</span><span class="n">blob</span><span class="p">.</span><span class="n">istio</span><span class="p">.</span><span class="n">io</span><span class="p">/</span><span class="n">istio-release</span><span class="p">/</span><span class="n">charts</span>
 <span class="nb">Invoke-LabHelm</span> <span class="n">install</span> <span class="n">istio-base</span> <span class="n">istio</span><span class="p">/</span><span class="n">base</span> <span class="p">-</span><span class="n">-version</span> <span class="n">1</span><span class="p">.</span><span class="n">32</span><span class="p">.</span><span class="n">1</span> <span class="n">-n</span> <span class="n">istio-system</span> <span class="p">-</span><span class="n">-create-namespace</span> <span class="p">-</span><span class="n">-set</span> <span class="n">defaultRevision</span><span class="p">=</span><span class="k">default</span>
-<span class="nb">Invoke-LabHelm</span> <span class="n">install</span> <span class="n">istiod</span> <span class="n">istio</span><span class="p">/</span><span class="n">istiod</span> <span class="p">-</span><span class="n">-version</span> <span class="n">1</span><span class="p">.</span><span class="n">32</span><span class="p">.</span><span class="n">1</span> <span class="n">-n</span> <span class="n">istio-system</span> <span class="p">-</span><span class="n">-wait</span>
-<span class="p">./</span><span class="n">test</span><span class="p">/</span><span class="n">integration</span><span class="p">/</span><span class="n">minikube</span><span class="p">/</span><span class="n">mesh</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-Mesh</span> <span class="n">istio</span> <span class="n">-Build</span> <span class="n">-Scanner</span> <span class="nv">$scanner</span> <span class="n">-EvidenceFile</span> <span class="p">./</span><span class="n">bin</span><span class="p">/</span><span class="n">istio</span><span class="p">.</span><span class="n">json</span></code></pre></div>
+<span class="nb">Invoke-LabHelm</span> <span class="n">install</span> <span class="n">istiod</span> <span class="n">istio</span><span class="p">/</span><span class="n">istiod</span> <span class="p">-</span><span class="n">-version</span> <span class="n">1</span><span class="p">.</span><span class="n">32</span><span class="p">.</span><span class="n">1</span> <span class="n">-n</span> <span class="n">istio-system</span> <span class="p">-</span><span class="n">-wait</span></code></pre></div>
+
+<p>Run the test and save the observed route for offline review.</p>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">lab_mesh<span class="w"> </span>-Mesh<span class="w"> </span>istio<span class="w"> </span>-Build<span class="w"> </span>-EvidenceFile<span class="w"> </span>./bin/istio.json</code></pre><pre data-lang="powershell"><code class="language-powershell"><span class="p">./</span><span class="n">test</span><span class="p">/</span><span class="n">integration</span><span class="p">/</span><span class="n">minikube</span><span class="p">/</span><span class="n">mesh</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-Mesh</span> <span class="n">istio</span> <span class="n">-Build</span> <span class="n">-Scanner</span> <span class="nv">$scanner</span> <span class="n">-EvidenceFile</span> <span class="p">./</span><span class="n">bin</span><span class="p">/</span><span class="n">istio</span><span class="p">.</span><span class="n">json</span></code></pre></div>
+
 <p>For the additional <strong>isolated</strong> experiment only, enable the experimental
 <a href="https://istio.io/latest/blog/2026/pqc-update/">Istio PQC compliance policy</a>.
 This setting affects the control plane and the proxies it configures,
@@ -885,21 +1120,33 @@ including gateways. It can disconnect older peers. In this chart, istiod
 passes the setting to injected proxies. The script checks both new sidecars.
 Do not set the variable twice via proxy metadata. The commands below assume
 the exact fresh install above, with no custom values.</p>
-<div class="commands"><pre data-lang="powershell"><code class="language-powershell"><span class="nb">Invoke-LabHelm</span> <span class="n">upgrade</span> <span class="n">istiod</span> <span class="n">istio</span><span class="p">/</span><span class="n">istiod</span> <span class="p">-</span><span class="n">-version</span> <span class="n">1</span><span class="p">.</span><span class="n">32</span><span class="p">.</span><span class="n">1</span> <span class="n">-n</span> <span class="n">istio-system</span> <span class="p">-</span><span class="n">-set</span> <span class="n">env</span><span class="p">.</span><span class="n">COMPLIANCE_POLICY</span><span class="p">=</span><span class="n">pqc</span> <span class="p">-</span><span class="n">-wait</span>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">lab_helm<span class="w"> </span>upgrade<span class="w"> </span>istiod<span class="w"> </span>istio/istiod<span class="w"> </span>--version<span class="w"> </span><span class="m">1</span>.32.1<span class="w"> </span>-n<span class="w"> </span>istio-system<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--set<span class="w"> </span>env.COMPLIANCE_POLICY<span class="o">=</span>pqc<span class="w"> </span>--wait<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span>lab_mesh<span class="w"> </span>-Mesh<span class="w"> </span>istio<span class="w"> </span>-RequireIstioPQC<span class="w"> </span>-EvidenceFile<span class="w"> </span>./bin/istio-pqc.json</code></pre><pre data-lang="powershell"><code class="language-powershell"><span class="nb">Invoke-LabHelm</span> <span class="n">upgrade</span> <span class="n">istiod</span> <span class="n">istio</span><span class="p">/</span><span class="n">istiod</span> <span class="p">-</span><span class="n">-version</span> <span class="n">1</span><span class="p">.</span><span class="n">32</span><span class="p">.</span><span class="n">1</span> <span class="n">-n</span> <span class="n">istio-system</span> <span class="p">-</span><span class="n">-set</span> <span class="n">env</span><span class="p">.</span><span class="n">COMPLIANCE_POLICY</span><span class="p">=</span><span class="n">pqc</span> <span class="p">-</span><span class="n">-wait</span>
 <span class="p">./</span><span class="n">test</span><span class="p">/</span><span class="n">integration</span><span class="p">/</span><span class="n">minikube</span><span class="p">/</span><span class="n">mesh</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-Mesh</span> <span class="n">istio</span> <span class="n">-RequireIstioPQC</span> <span class="n">-Scanner</span> <span class="nv">$scanner</span> <span class="n">-EvidenceFile</span> <span class="p">./</span><span class="n">bin</span><span class="p">/</span><span class="n">istio-pqc</span><span class="p">.</span><span class="n">json</span></code></pre></div>
+
 <p>To undo the experiment, roll back to the revision recorded before the
-upgrade. For the fresh install above use
-<code>Invoke-LabHelm rollback istiod 1 -n istio-system --wait</code>. Recreate test
+upgrade. Revision 1 applies only to the fresh install above. Recreate test
 Pods after changes to injection settings.</p>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">lab_helm<span class="w"> </span>rollback<span class="w"> </span>istiod<span class="w"> </span><span class="m">1</span><span class="w"> </span>-n<span class="w"> </span>istio-system<span class="w"> </span>--wait</code></pre><pre data-lang="powershell"><code class="language-powershell"><span class="nb">Invoke-LabHelm</span> <span class="n">rollback</span> <span class="n">istiod</span> <span class="n">1</span> <span class="n">-n</span> <span class="n">istio-system</span> <span class="p">-</span><span class="n">-wait</span></code></pre></div>
+
 <h3 id="meshes-linkerd-sidecars">Linkerd sidecars</h3>
 <p>Install the <a href="https://github.com/linkerd/linkerd2/releases/tag/edge-26.12.3">Linkerd CLI for edge-26.12.3</a>
 as <code>linkerd</code>. Verify its release checksum. The following example assumes
 <a href="https://linkerd.io/docs/features/gateway-api/">Gateway API</a> is absent.
-Skip the first command if a compatible version is installed. Keep generated
-identity material out of logs, files and Git. The helper pipes the rendered
-control plane directly to the selected API server.</p>
-<div class="commands"><pre data-lang="powershell"><code class="language-powershell"><span class="nb">Invoke-LabKubectl</span> <span class="n">create</span> <span class="o">-f</span> <span class="n">https</span><span class="p">://</span><span class="n">github</span><span class="p">.</span><span class="n">com</span><span class="p">/</span><span class="n">kubernetes-sigs</span><span class="p">/</span><span class="n">gateway-api</span><span class="p">/</span><span class="n">releases</span><span class="p">/</span><span class="n">download</span><span class="p">/</span><span class="n">v1</span><span class="p">.</span><span class="n">5</span><span class="p">.</span><span class="n">1</span><span class="p">/</span><span class="n">standard-install</span><span class="p">.</span><span class="n">yaml</span>
-<span class="k">function</span> <span class="nb">Install-LabLinkerd</span> <span class="p">{</span>
+Skip this step if a compatible version is installed.</p>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">lab_kubectl<span class="w"> </span>create<span class="w"> </span>-f<span class="w"> </span>https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.5.1/standard-install.yaml</code></pre><pre data-lang="powershell"><code class="language-powershell"><span class="nb">Invoke-LabKubectl</span> <span class="n">create</span> <span class="o">-f</span> <span class="n">https</span><span class="p">://</span><span class="n">github</span><span class="p">.</span><span class="n">com</span><span class="p">/</span><span class="n">kubernetes-sigs</span><span class="p">/</span><span class="n">gateway-api</span><span class="p">/</span><span class="n">releases</span><span class="p">/</span><span class="n">download</span><span class="p">/</span><span class="n">v1</span><span class="p">.</span><span class="n">5</span><span class="p">.</span><span class="n">1</span><span class="p">/</span><span class="n">standard-install</span><span class="p">.</span><span class="n">yaml</span></code></pre></div>
+
+<p>Keep generated identity material out of logs, files and Git. The helper
+pipes the rendered control plane directly to the selected API server.</p>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">install_lab_linkerd<span class="o">()</span><span class="w"> </span><span class="o">(</span>
+<span class="w">  </span><span class="nb">set</span><span class="w"> </span>-o<span class="w"> </span>pipefail
+<span class="w">  </span>check_minikube<span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="m">1</span>
+<span class="w">  </span>linkerd<span class="w"> </span>--context<span class="o">=</span>minikube<span class="w"> </span>install<span class="w"> </span><span class="s2">"</span><span class="nv">$@</span><span class="s2">"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>lab_kubectl<span class="w"> </span>create<span class="w"> </span>-f<span class="w"> </span>-<span class="w"> </span>-o<span class="w"> </span>name
+<span class="o">)</span>
+install_lab_linkerd<span class="w"> </span>--crds<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span>install_lab_linkerd<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span>lab_kubectl<span class="w"> </span>-n<span class="w"> </span>linkerd<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span>Available<span class="w"> </span>deployments<span class="w"> </span>--all<span class="w"> </span>--timeout<span class="o">=</span>3m</code></pre><pre data-lang="powershell"><code class="language-powershell"><span class="k">function</span> <span class="nb">Install-LabLinkerd</span> <span class="p">{</span>
     <span class="nb">Assert-Minikube</span>
     <span class="nv">$manifest</span> <span class="p">=</span> <span class="n">linkerd</span> <span class="p">-</span><span class="n">-context</span><span class="p">=</span><span class="n">minikube</span> <span class="n">install</span> <span class="nv">@args</span>
     <span class="k">if</span> <span class="p">(</span><span class="nv">$LASTEXITCODE</span><span class="p">)</span> <span class="p">{</span> <span class="k">throw</span> <span class="s1">'Linkerd rendering failed.'</span> <span class="p">}</span>
@@ -909,8 +1156,11 @@ control plane directly to the selected API server.</p>
 <span class="p">}</span>
 <span class="nb">Install-LabLinkerd</span> <span class="p">-</span><span class="n">-crds</span>
 <span class="nb">Install-LabLinkerd</span>
-<span class="nb">Invoke-LabKubectl</span> <span class="n">-n</span> <span class="n">linkerd</span> <span class="n">wait</span> <span class="p">-</span><span class="n">-for</span><span class="p">=</span><span class="n">condition</span><span class="p">=</span><span class="n">Available</span> <span class="n">deployments</span> <span class="p">-</span><span class="n">-all</span> <span class="p">-</span><span class="n">-timeout</span><span class="p">=</span><span class="n">3m</span>
-<span class="p">./</span><span class="n">test</span><span class="p">/</span><span class="n">integration</span><span class="p">/</span><span class="n">minikube</span><span class="p">/</span><span class="n">mesh</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-Mesh</span> <span class="n">linkerd</span> <span class="n">-Build</span> <span class="n">-Scanner</span> <span class="nv">$scanner</span> <span class="n">-EvidenceFile</span> <span class="p">./</span><span class="n">bin</span><span class="p">/</span><span class="n">linkerd</span><span class="p">.</span><span class="n">json</span></code></pre></div>
+<span class="nb">Invoke-LabKubectl</span> <span class="n">-n</span> <span class="n">linkerd</span> <span class="n">wait</span> <span class="p">-</span><span class="n">-for</span><span class="p">=</span><span class="n">condition</span><span class="p">=</span><span class="n">Available</span> <span class="n">deployments</span> <span class="p">-</span><span class="n">-all</span> <span class="p">-</span><span class="n">-timeout</span><span class="p">=</span><span class="n">3m</span></code></pre></div>
+
+<p>Run the test with the Linkerd sidecars.</p>
+<div class="commands"><pre data-lang="bash"><code class="language-bash">lab_mesh<span class="w"> </span>-Mesh<span class="w"> </span>linkerd<span class="w"> </span>-Build<span class="w"> </span>-EvidenceFile<span class="w"> </span>./bin/linkerd.json</code></pre><pre data-lang="powershell"><code class="language-powershell"><span class="p">./</span><span class="n">test</span><span class="p">/</span><span class="n">integration</span><span class="p">/</span><span class="n">minikube</span><span class="p">/</span><span class="n">mesh</span><span class="p">.</span><span class="n">ps1</span> <span class="n">-Mesh</span> <span class="n">linkerd</span> <span class="n">-Build</span> <span class="n">-Scanner</span> <span class="nv">$scanner</span> <span class="n">-EvidenceFile</span> <span class="p">./</span><span class="n">bin</span><span class="p">/</span><span class="n">linkerd</span><span class="p">.</span><span class="n">json</span></code></pre></div>
+
 <p>The test sets <a href="https://linkerd.io/2-edge/reference/authorization-policy/">all-authenticated</a>
 on the injected Pods. For namespace-wide rollout, review the same
 <code>config.linkerd.io/default-inbound-policy</code> annotation on the namespace,
@@ -971,6 +1221,13 @@ read-only and enables both discovery and import. Every record must match
 the <strong>scan namespace</strong> unless cluster-wide scanning is already authorized.
 An ephemeral lab namespace differs from a production scan namespace.
 Inspect those samples offline. Never widen access just to import a file.</p>
+<p>To preview the wiring on any host with Helm, use the command below in
+Bash, zsh or PowerShell. It <a href="https://helm.sh/docs/helm/helm_template/">renders locally</a>
+without creating resources. Look for <code>--discover</code>, the <code>--mesh-evidence</code>
+path and the <code>routes.json</code> key under the <code>mesh-observations</code> ConfigMap
+volume. This checks how a release in <code>pqc-guide</code> would read observations
+from <code>default</code>. It does not import the three example namespaces.</p>
+<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>template<span class="w"> </span>guide<span class="w"> </span>./charts/kubepqc<span class="w"> </span>-n<span class="w"> </span>pqc-guide<span class="w"> </span>--set<span class="w"> </span>scanner.namespace<span class="o">=</span>default<span class="w"> </span>--set<span class="w"> </span>scanner.meshEvidenceConfigMap<span class="o">=</span>mesh-observations<span class="w"> </span>--show-only<span class="w"> </span>templates/deployment.yaml</code></pre></div>
 <p>Restrict ConfigMap and file writes to trusted collectors. Each scan rereads
 the file after discovery. Allow time for Kubernetes to refresh projected
 files. An old sample can appear in many <a href="#history">history snapshots</a>.
