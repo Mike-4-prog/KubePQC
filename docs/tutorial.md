@@ -15,30 +15,51 @@ These results apply to the demo server profiles in this checkout.
 
 ## What you need
 
-- An isolated, running Minikube with the default `cluster.local` DNS suffix,
-  no automatic mesh injection in the lab namespace and the current context
-  already set to exactly `minikube`. Use a development cluster without
-  sensitive workloads. One Service deliberately accepts classical TLS 1.2.
-- PowerShell 7.4 or newer (`pwsh`), Helm and kubectl. Run commands from the
-  repository root. The optional build also needs Docker with Linux containers,
-  Minikube on `PATH` and access to the build dependencies.
-- Permission to create, read and delete a fresh namespace, install a
-  namespace-scoped Helm release, create a TLS Secret and the demo workloads,
-  patch and watch Deployments and read the [Service proxy](https://kubernetes.io/docs/tasks/access-application-cluster/access-cluster-services/).
-  The lab uses the standard [chart Role](../charts/kubepqc/README.md)
+Check the [installation prerequisites](operator-guide.md#1-check-prerequisites).
+The lab installs its own scanner. Skip the regular Helm installation.
+
+- Use an isolated Minikube cluster with the `minikube` context active,
+  the default `cluster.local` DNS suffix and no automatic mesh injection in
+  the lab namespace. Keep sensitive workloads out of this cluster. One
+  Service deliberately accepts classical TLS 1.2.
+- Install PowerShell 7.4 or newer (`pwsh`) even when running from Bash.
+  The build also needs Docker with Linux containers, Minikube on `PATH`
+  and access to the build dependencies.
+- You need permission to create, read and delete a fresh namespace, install a
+  namespace-scoped Helm release, create a TLS Secret and demo workloads,
+  patch and watch Deployments, forward ports and read the
+  [Service proxy](https://kubernetes.io/docs/tasks/access-application-cluster/access-cluster-services/).
+  The scanner uses the [chart Role](../charts/kubepqc/README.md)
   without Secret discovery, cluster-wide permissions or persistent history.
 
-### Quick automated check
+Open two terminals. In **terminal 1**, clone the repository if needed.
+Run all script commands from the repository root.
 
+```bash
+git clone https://github.com/jasperjumelet/KubePQC.git
+cd KubePQC
+```
 ```powershell
-./test/integration/minikube/tutorial.ps1 -Action Run -Build
+git clone https://github.com/jasperjumelet/KubePQC.git
+Set-Location KubePQC
 ```
 
-`Run` chooses a fresh `kubepqc-tutorial-<random>` namespace, prints and verifies
-the before and after results, and deletes that namespace on exit. The
-[script](../test/integration/minikube/tutorial.ps1) checks the active context
-before every cluster command. If the context changes it stops, including
-during cleanup. It never switches contexts.
+## 1. Keep the lab open for inspection
+
+In **terminal 1**, use `Deploy`. It creates `kubepqc-tutorial` and refuses
+to reuse an existing namespace. Wait for the table of three Services and
+the message **Hybrid KEX readiness 58/100**.
+
+```bash
+pwsh -NoProfile -File ./test/integration/minikube/tutorial.ps1 -Action Deploy -Build
+```
+```powershell
+./test/integration/minikube/tutorial.ps1 -Action Deploy -Build
+```
+
+The [script](../test/integration/minikube/tutorial.ps1) checks the active
+context before every cluster command. If the context changes it stops,
+including during cleanup. It never switches contexts.
 
 `-Build` builds the [demo and scanner images](../Dockerfile) locally and
 [loads them into Minikube](https://minikube.sigs.k8s.io/docs/commands/image/)
@@ -46,18 +67,9 @@ under `kubepqc:tutorial-demo` and `kubepqc:tutorial-scanner`. Omit `-Build` if
 both images from this checkout are already loaded. The Pods use `Never` as
 their pull policy. The script leaves these images available for the next run.
 
-## 1. Keep the lab open for inspection
-
-For a guided run, use `Deploy` instead of `Run`. This creates
-`kubepqc-tutorial` and refuses to reuse an existing namespace.
-
-```powershell
-./test/integration/minikube/tutorial.ps1 -Action Deploy -Build
-```
-
 If the [PQCTransportPolicy CRD](../charts/kubepqc/crds/security.kubepqc.io_pqctransportpolicies.yaml)
-is already installed, you can append `-AuditPolicy` to **either** `Deploy` or
-`Run`. This additionally checks the CRD, creates the namespaced `strict`
+is already installed, you can append `-AuditPolicy` to `Deploy` or `Run`.
+This additionally checks the CRD, creates the namespaced `strict`
 audit policy and grants the scanner `list` on policies and `update` on their
 status. Helm skips CRD installation in this lab. The audit should read
 `NonCompliant` before remediation and `Compliant` afterwards.
@@ -68,8 +80,16 @@ Service DNS names. The script generates a temporary CA in memory and passes
 only its public certificate to the scanner. The server private key goes to
 the namespace's `tutorial-tls` Secret. Never reuse these credentials.
 
-Open a second PowerShell terminal and keep the tunnel running.
+In **terminal 2**, start the tunnel and leave it running.
 
+```bash
+if [[ "$(kubectl config current-context)" == minikube ]]; then
+  kubectl --context=minikube -n kubepqc-tutorial port-forward \
+    --address=127.0.0.1 service/lab-kubepqc 18081:8080
+else
+  echo "Minikube only" >&2
+fi
+```
 ```powershell
 $context = kubectl config current-context
 if ($LASTEXITCODE -ne 0 -or $context -cne 'minikube') { throw 'Minikube only' }
@@ -111,6 +131,11 @@ is inconclusive. A timeout does not establish rejection.
 
 ## 3. Require hybrid key exchange and verify again
 
+In **terminal 1**, apply the fix and wait for the updated results.
+
+```bash
+pwsh -NoProfile -File ./test/integration/minikube/tutorial.ps1 -Action Remediate
+```
 ```powershell
 ./test/integration/minikube/tutorial.ps1 -Action Remediate
 ```
@@ -138,18 +163,36 @@ They would also apply to the scanner if installed across this mixed lab.
 
 ## 4. Clean up
 
-Close the tunnel with Ctrl+C. The following deletes the entire labeled
+Stop the tunnel in **terminal 2** with Ctrl+C. In **terminal 1**, run
+`Cleanup`. This deletes the entire labeled
 tutorial namespace, including the Helm release, test Secret and optional
 audit object. Keep unrelated workloads out of this namespace.
 
+```bash
+pwsh -NoProfile -File ./test/integration/minikube/tutorial.ps1 -Action Cleanup
+```
 ```powershell
 ./test/integration/minikube/tutorial.ps1 -Action Cleanup
 ```
 
-For an interrupted `Run`, add `-Namespace` with the exact generated name
-printed at startup. Cleanup checks the name prefix and ownership label.
 If `Deploy` fails after namespace creation, use `Cleanup` before retrying.
 For image errors, rebuild both images. For missing observations, inspect
 **Scan details**, Service DNS, network reachability and `scan.issues`.
 If the report proxy fails, check `services/proxy` access and the cluster's
 network policy implementation. Keep the dashboard bound to loopback.
+
+### Quick automated check
+
+For a separate run without dashboard inspection, `Run` chooses a fresh
+`kubepqc-tutorial-<random>` namespace, prints and verifies both sets of
+results and deletes that namespace on exit.
+
+```bash
+pwsh -NoProfile -File ./test/integration/minikube/tutorial.ps1 -Action Run -Build
+```
+```powershell
+./test/integration/minikube/tutorial.ps1 -Action Run -Build
+```
+
+If interrupted, add `-Namespace` with the exact generated name printed at
+startup to the `Cleanup` command. It checks the name prefix and ownership label.

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; connect-src 'none'">
+  <meta name="description" content="Install KubePQC with Helm, interpret Kubernetes TLS findings and remove classical fallback with a hands-on Minikube tutorial.">
+  <title>KubePQC documentation</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/docs.css">
+  <script defer src="assets/docs.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="top">
+    <div class="top-inner">
+      <button class="icon-btn menu" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="sidebar">{{menu}}</button>
+      <a class="brand" href="#overview"><img src="assets/mark.svg" width="32" height="36" alt="">KubePQC <span>Docs</span></a>
+      <button type="button" id="search-open" aria-label="Search documentation" aria-keyshortcuts="Control+k Meta+k">{{search}}<span>Search documentation…</span><kbd>Ctrl K</kbd></button>
+      <div class="actions">
+        <a href="https://github.com/jasperjumelet/KubePQC" aria-label="KubePQC on GitHub">{{github}}<span>GitHub</span>{{external}}</a>
+        <button type="button" class="icon-btn" id="theme" aria-label="Switch to dark mode">{{moon}}{{sun}}</button>
+      </div>
+    </div>
+  </header>
+  <div class="frame">
+    <div class="scrim"></div>
+    <aside id="sidebar">
+      <nav aria-label="Documentation">{{navigation}}</nav>
+      <div class="version">{{branch}} <span>v{{version}}</span><a href="https://github.com/jasperjumelet/KubePQC/releases" aria-label="View releases">{{external}}</a></div>
+    </aside>
+    <main id="content" tabindex="-1">
+      <article id="overview" data-title="Overview">
+        <div class="hero">
+          <div class="intro">
+            <div class="eyebrow">{{book}} Documentation</div>
+            <h1>KubePQC</h1>
+            <p>Check post-quantum TLS readiness in Kubernetes. Find services that still accept classical connections and verify your fixes.</p>
+            <div class="cta">
+              <a class="primary" href="#installation">Install KubePQC {{arrow}}</a>
+              <a href="#tutorial">{{play}} Start tutorial</a>
+            </div>
+          </div>
+          <img class="cluster" src="assets/cluster.svg" alt="" width="530" height="350">
+        </div>
+        <h2 class="home-heading">Explore the guides</h2>
+        <div class="tiles">
+          <a href="#dashboard">
+            <span class="tile-icon">{{dashboard}}</span>{{diagonal}}
+            <strong>Dashboard tour</strong><span>Read the readiness score, check coverage and inspect a finding.</span>
+          </a>
+          <a href="#helm-values">
+            <span class="tile-icon violet">{{sliders}}</span>{{diagonal}}
+            <strong>Helm configuration</strong><span>Choose namespaces, set scan intervals and configure trust.</span>
+          </a>
+          <a href="#remediation">
+            <span class="tile-icon green">{{shield}}</span>{{diagonal}}
+            <strong>Remediation</strong><span>Remove classical fallback and verify hybrid key exchange.</span>
+          </a>
+        </div>
+        <div class="preview-head">
+          <h2>Dashboard preview</h2>
+          <div class="switch" aria-label="Dashboard example" role="group">
+            <button type="button" aria-pressed="true" data-preview="overview">Overview</button>
+            <button type="button" aria-pressed="false" data-preview="finding">Finding details</button>
+          </div>
+        </div>
+        <figure class="preview">
+          <a href="assets/dashboard.png" class="zoom" aria-label="Enlarge dashboard example">
+            <img src="assets/dashboard.png" width="1800" height="1257" alt="Example cluster overview with 13 of 14 paths assessed and a readiness score of 86 out of 100">
+            <span>{{expand}}</span>
+          </a>
+          <figcaption><span>Sample data · 13 of 14 paths assessed. The remaining path is outside the score.</span> <a href="#dashboard">View dashboard tour {{arrow}}</a></figcaption>
+        </figure>
+      </article>
+      {{articles}}
+      <footer><span>KubePQC · Apache 2.0</span><a href="https://github.com/jasperjumelet/KubePQC/issues">Report a documentation issue {{external}}</a></footer>
+    </main>
+  </div>
+  <dialog id="search" aria-label="Search documentation">
+    <div class="search-bar">{{search}}<input type="search" placeholder="Search guides, settings and commands…" aria-label="Search documentation" autocomplete="off"><button type="button" data-close>Esc</button></div>
+    <div id="results"></div>
+  </dialog>
+  <dialog id="viewer" aria-label="Dashboard screenshot">
+    <button class="icon-btn" type="button" data-close aria-label="Close image">{{close}}</button>
+    <img alt="">
+  </dialog>
+  <div id="notice" role="status"></div>
+  <template id="copy-icon">{{copy}}</template>
+</body>
+</html>
