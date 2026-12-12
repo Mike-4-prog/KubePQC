@@ -16,6 +16,9 @@ do not contain the React console, the new flags or the PostgreSQL history API.
 | [Istio and Linkerd](docs/service-mesh.md) | Distinguish sidecar enrollment from a measured proxy-to-proxy handshake. |
 | [Namespace policies](docs/namespace-enforcement.md) | Audit endpoints, restrict Pod admission and test rejection in a dedicated namespace. |
 
+Open `docs/index.html` in a browser to read the guides offline.
+See [Maintain the documentation site](site/README.md) to update the guides or enable GitHub Pages.
+
 ## Investigate a namespace
 
 1. Open **Scan details**. Check the scan scope, API failures and number of

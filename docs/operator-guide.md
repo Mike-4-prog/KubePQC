@@ -14,16 +14,44 @@ to investigate the connection between proxies.
 
 ## Install the local Helm chart
 
-Use a checkout containing these changes. The development chart and scanner
-must come from the same revision. Older 0.1.x images lack required flags
-and routes. The Dockerfile builds the console and Go binary for you.
+Install a scanner in `pqc-guide`, inspect the `default` namespace and open
+the dashboard on your computer. For three predictable TLS examples, the
+[guided lab](tutorial.md) installs its own scanner. You can start there
+after the prerequisites.
 
-The examples use Bash from the repository root, Docker with Linux containers,
-Helm 3.8+ or 4, kubectl and a running Minikube profile named `minikube`.
-Use an isolated cluster. Review the [permissions](../charts/kubepqc/README.md#rbac)
-and destinations first. Ingress hostnames can resolve outside the cluster.
-The [repository rules](../AGENTS.md) require checking the current context
-before **every** cluster operation. Keep these functions in the same shell.
+### 1. Check prerequisites
+
+- Install [Git](https://git-scm.com/downloads/), [Docker](https://docs.docker.com/get-docker/)
+  with Linux containers, [Helm](https://helm.sh/docs/intro/install/) 3.8+ or 4,
+  [kubectl](https://kubernetes.io/docs/tasks/tools/) and
+  [Minikube](https://minikube.sigs.k8s.io/docs/start/). Start Docker.
+- Use Bash or [PowerShell 7.4+](https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell).
+  Keep the same terminal open for all steps. Stop on any error.
+- Use an isolated, running Minikube cluster. The profile and active
+  Kubernetes context must both be named `minikube`. Review
+  [permissions](../charts/kubepqc/README.md#rbac) and scan only authorized
+  targets. Ingress hostnames can resolve outside the cluster.
+
+### 2. Get the source
+
+Skip cloning if you already have this checkout. Run all remaining commands
+from the repository root. Docker builds the console and Go binary from the
+same revision as the chart. Older 0.1.x images lack required flags and routes.
+
+```bash
+git clone https://github.com/jasperjumelet/KubePQC.git
+cd KubePQC
+```
+```powershell
+git clone https://github.com/jasperjumelet/KubePQC.git
+Set-Location KubePQC
+```
+
+### 3. Verify the cluster
+
+These helpers check the active context before each cluster operation,
+as required by the [repository rules](../AGENTS.md). Expect `default`
+to be `Active`. If the context check fails, stop here.
 
 ```bash
 check_minikube() {
@@ -38,13 +66,52 @@ kubectl_minikube() { check_minikube && kubectl --context=minikube "$@"; }
 helm_minikube() { check_minikube && helm --kube-context=minikube "$@"; }
 
 kubectl_minikube get namespace default
-docker build -t kubepqc:local-0.2.0-dev .
-check_minikube && minikube --profile=minikube image load kubepqc:local-0.2.0-dev
+```
+```powershell
+function Assert-Minikube {
+    $context = kubectl config current-context
+    if ($LASTEXITCODE -ne 0 -or $context -cne 'minikube') {
+        throw 'Stopped. This guide requires minikube.'
+    }
+}
+function Invoke-GuideKubectl {
+    Assert-Minikube
+    kubectl --context=minikube @args
+    if ($LASTEXITCODE) { throw 'kubectl failed.' }
+}
+function Invoke-GuideHelm {
+    Assert-Minikube
+    helm --kube-context=minikube @args
+    if ($LASTEXITCODE) { throw 'Helm failed.' }
+}
+
+Invoke-GuideKubectl get namespace default
 ```
 
-Stop on any error. The [Minikube image command](https://minikube.sigs.k8s.io/docs/commands/image/)
-uses a profile selector. Load the image into each node that can run the
-scanner. Save the following as `pqc-guide.yaml` outside version control.
+### 4. Build and load the scanner image
+
+The first build downloads base images and dependencies. The
+[Minikube image command](https://minikube.sigs.k8s.io/docs/commands/image/)
+uses a profile selector. Load the image on each node that can run the scanner.
+
+```bash
+docker build -t kubepqc:local-0.2.0-dev . &&
+  check_minikube &&
+  minikube --profile=minikube image load --daemon kubepqc:local-0.2.0-dev
+```
+```powershell
+docker build -t kubepqc:local-0.2.0-dev .
+if ($LASTEXITCODE) { throw 'Docker build failed.' }
+Assert-Minikube
+minikube --profile=minikube image load --daemon kubepqc:local-0.2.0-dev
+if ($LASTEXITCODE) { throw 'Image load failed.' }
+```
+
+### 5. Choose the scan namespace
+
+Save this as `pqc-guide.yaml` in the repository root. Keep the local file
+out of version control. The image tag must match the one you loaded.
+`Never` tells Kubernetes to use the local copy.
 
 ```yaml
 image:
@@ -57,58 +124,119 @@ scanner:
   scanInterval: 1m
 ```
 
-The release lives in `pqc-guide`. The scanner reads `default`, where
-Minikube normally exposes the Kubernetes API Service on port 443. Pick
-another **existing** namespace if necessary. Omitting `scanner.namespace`
-would scan the release namespace, which might have no TLS targets.
+Minikube normally exposes the Kubernetes API Service on port 443 in
+`default`. You can choose another existing namespace with TLS Services.
+Omitting `scanner.namespace` here would scan the release namespace,
+which might have no TLS targets. See [all Helm values](#helm-values).
+
+### 6. Install and verify the release
+
+Check the rendered resources before installing. The installer needs
+permission to create the `pqc-guide` namespace and its scanner resources,
+plus a Role and RoleBinding in `default`. Secret discovery stays off.
 
 ```bash
 helm lint ./charts/kubepqc -f pqc-guide.yaml
 helm template guide ./charts/kubepqc -n pqc-guide -f pqc-guide.yaml
+```
+```powershell
+helm lint ./charts/kubepqc -f pqc-guide.yaml
+helm template guide ./charts/kubepqc -n pqc-guide -f pqc-guide.yaml
+```
+
+If lint succeeds and the permissions match the intended scope, install the release.
+
+```bash
 helm_minikube install guide ./charts/kubepqc -n pqc-guide --create-namespace \
   -f pqc-guide.yaml --skip-crds --wait --timeout 5m
 kubectl_minikube -n pqc-guide get deployment,service
-kubectl_minikube -n pqc-guide port-forward --address 127.0.0.1 service/guide-kubepqc 8080:8080
+```
+```powershell
+Invoke-GuideHelm install guide ./charts/kubepqc -n pqc-guide --create-namespace `
+    -f pqc-guide.yaml --skip-crds --wait --timeout 5m
+Invoke-GuideKubectl -n pqc-guide get 'deployment,service'
 ```
 
-This example skips installation of the cluster-wide audit CRD. The release
-creates a scanner ServiceAccount in `pqc-guide` and a Role and RoleBinding
-in `default`. The installer needs access to both. For policy status reporting
-follow [namespace enforcement](namespace-enforcement.md) before enabling writes.
-[Helm's CRD lifecycle](https://helm.sh/docs/chart_best_practices/custom_resource_definitions/)
-requires managing existing CRD upgrades separately.
+Look for `guide-kubepqc` with **1/1** ready and a **ClusterIP** Service
+on port 8080. This example skips the cluster-wide audit CRD. To publish
+policy status, follow [namespace enforcement](namespace-enforcement.md)
+and review [Helm's CRD lifecycle](https://helm.sh/docs/chart_best_practices/custom_resource_definitions/).
 
-Open [the console](http://127.0.0.1:8080/) and keep the port-forward running.
-**The HTTP service has no login.** Anyone with access can read the entire
-scan and available history. Keep it private and use separate installations
-for different trust boundaries. Restrict access to exported reports and backups.
+### 7. Open the dashboard
+
+```bash
+kubectl_minikube -n pqc-guide port-forward --address=127.0.0.1 service/guide-kubepqc 8080:8080
+```
+```powershell
+Invoke-GuideKubectl -n pqc-guide port-forward --address=127.0.0.1 service/guide-kubepqc 8080:8080
+```
+
+Keep the tunnel open and visit [http://127.0.0.1:8080/](http://127.0.0.1:8080/).
+Ctrl+C stops the tunnel. The scanner continues running in Minikube.
+
+**The dashboard has no login.** Anyone with access can read the entire
+scan and available history. Keep it private, restrict access to exports
+and use separate installations for different trust boundaries.
 
 ## Read a scan
 
-1. Open **Scan details**. Check the timestamp, namespace, enabled collectors,
-   listed resources, API issues and canceled work. Missing permissions can
-   remove targets before coverage is calculated. A ready Pod can still have
-   an incomplete scan.
-2. Select the namespace. Compare **Hybrid KEX readiness** with the fraction
-   of paths assessed. One strict endpoint plus one timeout can produce
-   **100/100 with only 1 of 2 paths assessed**. A dash means no score.
-   The [score](evidence-model.md#hybrid-kex-readiness-score) applies to that
-   scope even when you narrow the table.
-3. Use **In-cluster TLS** for Service DNS or **Edge & ingress** for an
-   Ingress hostname. Search for `kubernetes.default.svc` in the example.
-   One resource can have several findings. **Other inventory** includes
-   skipped Services, Gateway configuration and mesh enrollment.
-4. Open a row. Check **Reported posture**, **TLS inspection**, the exact
-   algorithm, method and location under **Post-quantum checks**, then
-   **Certificate trust**, **Follow-up** and **Scanner notes** where present.
-   A TLS 1.3 cipher suite alone does not identify the key exchange.
-5. In **Needs action**, prioritize failed checks, expired certificates and
-   unexpected fallback. A validated check can still require action. Selecting
-   an algorithm bar filters the displayed badge to that family. Clear
-   the filter to see failures in other families.
-6. With [history](storage.md) enabled, switch between **Latest scan** and
-   saved snapshots. Refresh retrieves a report. It does not start a scan.
-   **Export JSON** includes rows hidden by any filter.
+### Check coverage first
+
+Start at **Cluster overview** and open **Scan details**. Check **Discovery
+scope**, the timestamp, **Objects listed**, **Network tasks** and any
+**Coverage gaps**. Missing API permissions can hide targets before the
+scanner calculates coverage. This panel always covers the entire report.
+
+![Sample Cluster overview with 24 findings, 86 out of 100 readiness and one unassessed TLS path](assets/dashboard.png)
+
+This illustrative scan includes multiple namespaces and TLS Secrets.
+Your first installation scans only `default`. Read the cards in this order.
+
+1. **Hybrid KEX readiness** shows **86/100** for the **13 of 14** eligible
+   TLS paths assessed. Nine required hybrid exchange in the sample.
+   Investigate the unassessed path separately. Even **100/100** can mean
+   one strict path and one timeout if only **1 of 2** was assessed.
+   A dash means no score.
+2. **Algorithm evidence** counts each finding once per algorithm family.
+   Select **ML-KEM** to focus the table and badges on key exchange.
+   **ML-DSA** and **SLH-DSA** concern signatures.
+3. **Findings** includes 24 entries here. A resource can have several
+   paths, and inventory entries do not contribute to the [score](evidence-model.md#hybrid-kex-readiness-score).
+   Selecting a namespace updates the cards. Table filters leave them unchanged.
+
+### Investigate a TLS finding
+
+For the local install, choose **In-cluster TLS** and search for
+`kubernetes.default.svc`. Open the Service to inspect its handshake and
+certificate. An untrusted cluster CA can explain a [trust warning](#operate-and-troubleshoot).
+
+In the sample, clear the search and algorithm filters to see all checks.
+Select **Edge & ingress**, then open **checkout** in
+`commerce`. Compare **Reported posture** with **TLS inspection**.
+
+![Checkout Ingress showing Hybrid-Ready, negotiated X25519 and a separate successful X25519MLKEM768 probe](assets/finding.png)
+
+| Field | Observation | Meaning |
+| --- | --- | --- |
+| Negotiated group | `X25519` | The ordinary TLS 1.3 inspection used classical key exchange. |
+| Restricted group | `X25519MLKEM768` | A separate hybrid-only offer succeeded. This explains the **Discovered** badge. |
+| Classical TLS 1.3 fallback | Yes | A classical-only client could connect. |
+| TLS 1.2 fallback | No | The server rejected the TLS 1.2 offer. |
+
+The result is `Hybrid-Ready`. Review the Ingress TLS settings and client
+compatibility before [removing classical fallback](#remediate-and-enforce-hybrid-tls).
+
+### Prioritize follow-up
+
+Open **Needs action** to find failed checks, expired certificates and
+unexpected fallback. Read **Follow-up**, **Post-quantum checks**,
+**Certificate trust** and **Scanner notes** where present. Check **Other
+inventory** for skipped Services, Gateway configuration and mesh enrollment.
+
+**Refresh report** retrieves the latest result without starting a new scan.
+The latest view also polls every 15 seconds. With [history](storage.md)
+enabled, use **Latest scan** to compare saved snapshots. **Export JSON**
+includes findings hidden by the current filters.
 
 ### Interpret the evidence
 
@@ -255,13 +383,19 @@ for an equivalent limited scan.
 
 ## Operate and troubleshoot
 
-Use a second terminal for the local API. With `jq` installed, check gaps
-without printing the full report.
+Use a second terminal to check the local API and look for gaps without
+printing the full report. The Bash example needs `curl` and `jq`.
 
 ```bash
 curl -fsS http://127.0.0.1:8080/readyz
 curl -fsS http://127.0.0.1:8080/api/report |
   jq '{generatedAt,scope,scan,readiness,score}'
+```
+```powershell
+Invoke-RestMethod http://127.0.0.1:8080/readyz
+Invoke-RestMethod http://127.0.0.1:8080/api/report |
+    Select-Object generatedAt,scope,scan,readiness,score |
+    ConvertTo-Json -Depth 10
 ```
 
 - **No score or missing Service**. Check the scan namespace and
@@ -272,7 +406,8 @@ curl -fsS http://127.0.0.1:8080/api/report |
   chain first. If you intend to trust this Minikube root for every probe,
   add `trustClusterCA: true` under the existing `scanner` section. Restart
   after a mounted CA change.
-- **Release not ready**. Check `kubectl_minikube -n pqc-guide get pods` for image or
+- **Release not ready**. Check `kubectl_minikube -n pqc-guide get pods`
+  (PowerShell `Invoke-GuideKubectl -n pqc-guide get pods`) for image or
   scheduling errors. `/healthz` checks the HTTP process. `/readyz` also needs
   the first report and any configured database. Monitor `/metrics` for
   `kubepqc_scan_issues`, eligible versus assessed paths and
@@ -287,10 +422,15 @@ Reconnect and verify a fresh timestamp, intended scope and expected evidence.
 helm_minikube upgrade guide ./charts/kubepqc -n pqc-guide -f pqc-guide.yaml --wait
 helm_minikube history guide -n pqc-guide
 ```
+```powershell
+Invoke-GuideHelm upgrade guide ./charts/kubepqc -n pqc-guide -f pqc-guide.yaml --wait
+Invoke-GuideHelm history guide -n pqc-guide
+```
 
 For this example, if revision 1 was healthy, restore it with
 `helm_minikube rollback guide 1 -n pqc-guide --wait`. To remove only this
-example release, run `helm_minikube uninstall guide -n pqc-guide`. The namespace remains.
+example release, run `helm_minikube uninstall guide -n pqc-guide`. In
+PowerShell use `Invoke-GuideHelm` in place of `helm_minikube`. The namespace remains.
 Before removing a policy-enabled or persistent installation, review
 [enforcement rollback](namespace-enforcement.md) and
 [backup and retained claims](storage.md).
