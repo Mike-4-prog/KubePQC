@@ -9,6 +9,9 @@ import (
 const defaultMaxConcurrency = 8
 
 type scanConfig struct {
+	ClusterDomain  string
+	IncludeSecrets bool
+	UpdatePolicy   bool
 	MaxConcurrency int
 	RetryAttempts  int
 }
@@ -30,11 +33,19 @@ type scanTask struct {
 	run func(context.Context) []finding
 }
 
+type scanIssue struct {
+	Resource  string `json:"resource"`
+	Reason    string `json:"reason"`
+	Namespace string `json:"namespace,omitempty"`
+}
+
 type scanStats struct {
-	Scheduled int `json:"scheduled"`
-	Completed int `json:"completed"`
-	Deduped   int `json:"deduped"`
-	Canceled  int `json:"canceled"`
+	Issues    []scanIssue    `json:"issues,omitempty"`
+	Listed    map[string]int `json:"listed,omitempty"`
+	Scheduled int            `json:"scheduled"`
+	Completed int            `json:"completed"`
+	Deduped   int            `json:"deduped"`
+	Canceled  int            `json:"canceled"`
 }
 
 // runScanTasks bounds active network work, stops queuing work after
@@ -58,7 +69,7 @@ func runScanTasks(ctx context.Context, cfg scanConfig, tasks []scanTask) ([]find
 	results := make(chan []finding, len(unique))
 	var skipped atomic.Int64
 	var workers sync.WaitGroup
-	for range cfg.MaxConcurrency {
+	for range min(cfg.MaxConcurrency, len(unique)) {
 		workers.Add(1)
 		go func() {
 			defer workers.Done()
@@ -67,7 +78,12 @@ func runScanTasks(ctx context.Context, cfg scanConfig, tasks []scanTask) ([]find
 					skipped.Add(1)
 					continue
 				}
-				results <- task.run(ctx)
+				result := task.run(ctx)
+				if ctx.Err() != nil && len(result) == 0 {
+					skipped.Add(1)
+					continue
+				}
+				results <- result
 			}
 		}()
 	}

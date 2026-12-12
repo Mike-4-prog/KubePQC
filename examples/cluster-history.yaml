@@ -1,0 +1,31 @@
+# Scan Kubernetes resources cluster-wide without reading Secrets.
+# For TLS Secret inventory, set includeSecrets to true and specify existing
+# namespaces in secretNamespaces. Listing reads every Secret in each of them.
+# Provision kubepqc-db in the release namespace first. Required keys are
+# password and postgres-password. See docs/storage.md for external TLS.
+# For a local Minikube installation after loading the development image.
+image:
+  repository: kubepqc
+  tag: local-0.2.0-dev
+  pullPolicy: Never
+rbac:
+  clusterWide: true
+  updatePolicyStatus: false
+scanner:
+  namespace: ""
+  includeSecrets: false
+  secretNamespaces: []
+  includePodEndpoints: false
+  # Local Minikube only. Include its API CA in TLS trust for this test cluster.
+  trustClusterCA: true
+  scanInterval: 5m
+  maxConcurrency: 8
+history:
+  enabled: true
+  existingSecret: kubepqc-db
+  limit: 100
+  postgres:
+    size: 5Gi
+networkPolicy:
+  enabled: true
+  dashboardIngress: []

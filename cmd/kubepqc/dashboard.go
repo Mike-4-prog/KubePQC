@@ -2,119 +2,216 @@ package main
 
 import (
 	"context"
-	_ "embed"
+	"crypto/sha256"
+	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"html/template"
+	"io/fs"
+	"log"
 	"net/http"
-	"sort"
-	"sync"
+	"strconv"
+	"strings"
+	"sync/atomic"
 	"time"
+
+	"github.com/jasperjumelet/kubepqc/internal/history"
 )
 
-//go:embed dashboard.html
-var dashboardHTML string
+//go:embed ui kubepqc.png
+var assets embed.FS
 
-//go:embed kubepqc.png
-var dashboardLogoPNG []byte
-
-type dashboardConfig struct {
-	Kubeconfig          string
-	Namespace           string
-	CAFile              string
-	Listen              string
-	Interval            time.Duration
-	Timeout             time.Duration
-	Scan                scanConfig
-	Insecure            bool
-	IncludePodEndpoints bool
+type snapshot struct {
+	report  report
+	payload []byte
+	saved   bool
 }
 
-type dashboardState struct {
-	mu     sync.RWMutex
-	report report
+type archive interface {
+	Save(context.Context, []byte) error
+	List(context.Context, int) ([]history.Entry, error)
+	Load(context.Context, int64) ([]byte, error)
+	Ping(context.Context) error
 }
 
-func (s *dashboardState) set(r report) { s.mu.Lock(); defer s.mu.Unlock(); s.report = r }
-func (s *dashboardState) get() report  { s.mu.RLock(); defer s.mu.RUnlock(); return s.report }
+type dashboard struct {
+	latest atomic.Pointer[snapshot]
+	store  archive
+}
 
-func runScan(ctx context.Context, cfg dashboardConfig) report {
-	_ = loadTrustedRoots(cfg.CAFile)
-	findings := []finding{}
-	stats := scanStats{}
-	client, err := kubeClient(cfg.Kubeconfig)
+func (d *dashboard) publish(ctx context.Context, r report) {
+	if ctx.Err() != nil {
+		return
+	}
+	data, err := json.Marshal(r)
 	if err != nil {
-		findings = append(findings, failedFinding("kubernetes", "cluster-discovery", err))
-	} else {
-		dynamicClient, _ := kubeDynamicClient(cfg.Kubeconfig)
-		found, discoveredStats, discoverErr := discoverCluster(ctx, client, dynamicClient, cfg.Namespace, cfg.Timeout, cfg.Insecure, cfg.IncludePodEndpoints, cfg.Scan)
-		findings = append(findings, found...)
-		stats = discoveredStats
-		if discoverErr != nil {
-			findings = append(findings, failedFinding("kubernetes", "cluster-discovery", discoverErr))
+		log.Print("Could not encode scan report")
+		return
+	}
+	s := &snapshot{report: r, payload: data, saved: true}
+	if d.store != nil {
+		s.saved = d.store.Save(ctx, data) == nil
+		if !s.saved {
+			log.Print("Scan history write failed. The latest report remains in memory")
 		}
 	}
-	sort.Slice(findings, func(i, j int) bool { return findings[i].Target < findings[j].Target })
-	r := buildReport(findings)
-	r.Scan = stats
-	return r
+	if ctx.Err() == nil {
+		d.latest.Store(s)
+	}
 }
 
+// Keep existing history keys for scans with unrestricted Secret access.
+// Narrower scopes get bounded keys that cannot be Kubernetes namespaces.
+func (cfg dashboardConfig) historyNamespace() string {
+	if !cfg.Scan.IncludeSecrets {
+		return "no-secrets=" + cfg.Namespace
+	}
+	if len(cfg.SecretNamespaces) == 0 {
+		return cfg.Namespace
+	}
+	return fmt.Sprintf("secrets=%x", sha256.Sum256([]byte(strings.Join(cfg.SecretNamespaces, ","))))
+}
+
+// Start the HTTP server before the first scan. A large cluster must not
+// cause a liveness restart loop. Never run two scans concurrently.
 func serveDashboard(ctx context.Context, cfg dashboardConfig) error {
-	if err := loadTrustedRoots(cfg.CAFile); err != nil {
+	if _, err := assets.ReadFile("ui/index.html"); err != nil {
+		return errors.New("dashboard assets missing: run npm ci --ignore-scripts and npm run build under web/ before compiling")
+	}
+	store, err := history.Open(ctx, cfg.historyNamespace())
+	if err != nil {
 		return err
 	}
-	state := &dashboardState{}
-	state.set(runScan(ctx, cfg))
-	ticker := time.NewTicker(cfg.Interval)
+	d := &dashboard{}
+	if store != nil {
+		d.store = store
+		defer store.Close()
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	server := &http.Server{
+		Addr: cfg.Listen, Handler: d.handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		WriteTimeout:      40 * time.Second,
+		MaxHeaderBytes:    32 << 10,
+	}
+	done := make(chan struct{})
 	go func() {
-		defer ticker.Stop()
-		for {
+		defer close(done)
+		for ctx.Err() == nil {
+			d.publish(ctx, runScan(ctx, cfg))
 			select {
 			case <-ctx.Done():
 				return
-			case <-ticker.C:
-				state.set(runScan(ctx, cfg))
+			case <-time.After(cfg.Interval):
 			}
 		}
 	}()
-
-	tmpl := template.Must(template.New("dashboard").Parse(dashboardHTML))
-	mux := http.NewServeMux()
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		_, _ = w.Write([]byte("ok\n"))
-	})
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/" {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_ = tmpl.Execute(w, nil)
-	})
-	mux.HandleFunc("/kubepqc.png", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "image/png")
-		w.Header().Set("Cache-Control", "public, max-age=86400")
-		_, _ = w.Write(dashboardLogoPNG)
-	})
-	mux.HandleFunc("/api/report", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(state.get())
-	})
-	mux.HandleFunc("/metrics", func(w http.ResponseWriter, _ *http.Request) { writeMetrics(w, state.get()) })
-
-	server := &http.Server{Addr: cfg.Listen, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	stopped := make(chan struct{})
 	go func() {
+		defer close(stopped)
 		<-ctx.Done()
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = server.Shutdown(shutdownCtx)
+		stopCtx, stop := context.WithTimeout(context.Background(), 5*time.Second)
+		defer stop()
+		_ = server.Shutdown(stopCtx)
 	}()
-	if err := server.ListenAndServe(); err != http.ErrServerClosed {
+	err = server.ListenAndServe()
+	cancel()
+	<-stopped
+	<-done
+	if !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return nil
+}
+
+func (d *dashboard) handler() http.Handler {
+	mux := http.NewServeMux()
+	ui, _ := fs.Sub(assets, "ui")
+	mux.Handle("GET /", http.FileServerFS(ui))
+	mux.HandleFunc("GET /kubepqc.png", func(w http.ResponseWriter, r *http.Request) { http.ServeFileFS(w, r, assets, "kubepqc.png") })
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprintln(w, "ok") })
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		if d.latest.Load() == nil || (d.store != nil && d.store.Ping(r.Context()) != nil) {
+			http.Error(w, "not ready", http.StatusServiceUnavailable)
+			return
+		}
+		fmt.Fprintln(w, "ok")
+	})
+	mux.HandleFunc("GET /api/report", func(w http.ResponseWriter, r *http.Request) {
+		s := d.latest.Load()
+		if s == nil {
+			http.Error(w, "scan pending", http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(s.payload)
+	})
+	mux.HandleFunc("GET /api/history", d.listHistory)
+	mux.HandleFunc("GET /api/history/{id}", d.loadHistory)
+	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, _ *http.Request) {
+		s := d.latest.Load()
+		if s == nil {
+			http.Error(w, "scan pending", http.StatusServiceUnavailable)
+			return
+		}
+		writeMetrics(w, s.report)
+		fmt.Fprintf(w, "# TYPE kubepqc_scan_issues gauge\nkubepqc_scan_issues %d\n", len(s.report.Scan.Issues))
+		if d.store != nil {
+			success := 0
+			if s.saved {
+				success = 1
+			}
+			fmt.Fprintf(w, "# TYPE kubepqc_history_write_success gauge\nkubepqc_history_write_success %d\n", success)
+		}
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Cache-Control", "no-store")
+		mux.ServeHTTP(w, r)
+	})
+}
+
+func (d *dashboard) listHistory(w http.ResponseWriter, r *http.Request) {
+	entries := []history.Entry{}
+	healthy := true
+	if d.store != nil {
+		rows, err := d.store.List(r.Context(), 100)
+		if err == nil {
+			entries = rows
+		} else {
+			healthy = false
+		}
+		if s := d.latest.Load(); s != nil && !s.saved {
+			healthy = false
+		}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"enabled": d.store != nil, "healthy": healthy, "entries": entries})
+}
+
+func (d *dashboard) loadHistory(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id < 1 || d.store == nil {
+		http.NotFound(w, r)
+		return
+	}
+	data, err := d.store.Load(r.Context(), id)
+	if errors.Is(err, history.ErrNotFound) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		http.Error(w, "history unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(data)
 }
 
 func writeMetrics(w http.ResponseWriter, report report) {

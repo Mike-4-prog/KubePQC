@@ -6,6 +6,30 @@ record identifies the asset, discovery source, observation time, confidence,
 and state (`configured`, `advertised`, `negotiated`, `inventory-only`, or
 `unknown`). Assessment conclusions remain separate from those raw observations.
 
+## Finding contract
+
+The additive fields keep the `v1alpha1` report and evidence envelopes.
+`assessmentVersion: tls-pki/v2` identifies the rule set. `resource` records
+kind, namespace and name without parsing DNS names in the UI. Multiple
+listeners or ports can create separate findings for one resource.
+
+- `pqc.checks[]` holds family, exact algorithm, method, location, status and
+  standard references. Public-key identifiers are discoveries. A verified
+  ML-DSA or SLH-DSA signature validates that signature alone, possibly a
+  self-signature or an issuer signature. A selected ML-KEM group validates
+  the scanner's own inspection handshake.
+- `pqc.status` summarizes individual checks in the order invalid, validated,
+  discovered. With no PQC check, use not-observed for conclusive material,
+  unknown for missing evidence or inventory-only for untested configuration.
+  Never interpret a status as a conclusion about the whole resource.
+- `pqc.actions` can remain nonempty regardless of status. Check missing
+  issuers, invalid signatures, trust, classical fallback, expired certificates
+  and renewals within 30 days. `pqc.moduleValidation` stays unknown.
+- `scan.issues` records API gaps separately from `scan.listed` object counts.
+  `scope` records the namespace and enabled adapters. `namespaceReadiness`
+  uses the same scoring function as the full scan. The reserved `_unscoped` key
+  identifies explicit endpoints.
+
 ## Hybrid KEX readiness score
 
 The readiness score is a **Hybrid KEX readiness** measure for live TLS paths
@@ -119,24 +143,33 @@ the algorithm was recognized but its issuer key, chain material, or encoding
 did not permit the ML-DSA check. Classical signatures remain verified only by
 the Go X.509 path validator.
 
-Go's standard `crypto/x509` parser currently does not parse ML-DSA public
-keys or certificate signatures. It therefore cannot build or trust-validate
-an ML-DSA certificate chain, and stock Go TLS cannot negotiate such a chain.
-KubePQC decodes only the necessary ASN.1 algorithm identifiers, public keys,
-signed TBSCertificate bytes, and signature bytes in memory; none are retained
-in findings, reports, or logs. This limited verifier is an inventory aid, not
-a replacement X.509 implementation.
+The bundled Go 1.27 build can negotiate ML-DSA TLS and validate ML-DSA
+paths when supported by its selected crypto module. Older builds can lack
+that capability. CIRCL checks individual signatures independently. A peer
+that fails during TLS negotiation may expose no certificate at all. The
+[certificate profiles](slh-dsa-interoperability.md) include ML-KEM public
+keys, pure ML-DSA, pure SLH-DSA and HashSLH-DSA.
 
 ## Edge / Ingress
 
 An Ingress finding represents the TLS termination point reachable through its configured hostname. It does not prove that the connection from that edge to the backend Service is encrypted.
 
-For each TLS endpoint KubePQC performs up to four handshakes:
+A successful inspection is followed by three capability handshakes:
 
-1. A normal inspection handshake to collect TLS version, cipher suite, and certificate chain.
-2. A forced `X25519MLKEM768` TLS 1.3 handshake to determine hybrid capability.
-3. A TLS 1.3 handshake restricted to classical `X25519` and `P-256` to determine whether classical fallback remains allowed.
-4. A TLS 1.2-only handshake to determine whether the pre-hybrid protocol remains enabled.
+1. The default TLS client supplies the negotiated version, cipher, certificate
+   material and [selected key exchange](https://go.dev/doc/go1.25#cryptotls).
+2. A TLS 1.3 offer restricted to X25519MLKEM768, SecP256r1MLKEM768 and
+   SecP384r1MLKEM1024 measures hybrid support. It records the group selected,
+   without claiming that every offered group is supported.
+3. A TLS 1.3 offer of X25519, P-256, P-384 and P-521 measures classical fallback.
+4. A TLS 1.2-only offer measures pre-hybrid protocol fallback.
+
+After an explicit rejection of the **default** handshake, a Go 1.27 build
+can separately try a restricted standalone MLKEM1024 offer. A success is
+capability evidence only. No default group, trusted path or readiness score
+is inferred. Timeouts, disconnects, generic network errors and inconsistent
+samples leave affected probes inconclusive. Explicit TLS alerts rejecting an
+offer are scoped to that client and sample.
 
 The normal inspection handshake is `negotiated` evidence for that probe. A
 successful forced-hybrid handshake is separately recorded as `advertised`
@@ -145,7 +178,7 @@ hybrid KEX.
 
 | Result | Meaning |
 | --- | --- |
-| `Hybrid-Required` | Hybrid probe succeeds, while both classical-only TLS 1.3 and TLS 1.2-only probes fail. |
+| `Hybrid-Required` | Hybrid probe succeeds, while the peer explicitly rejects both the classical-only TLS 1.3 and TLS 1.2 offers. |
 | `Hybrid-Ready` | Hybrid probe succeeds and classical fallback remains possible. |
 | `Quantum-Vulnerable` | TLS 1.3 hybrid capability was not observed, or the endpoint only supports TLS 1.2. |
 | `Unknown` | No conclusion could be reached for the finding. For an eligible live TLS path, this reduces readiness evidence coverage. |
@@ -153,6 +186,13 @@ hybrid KEX.
 Certificate validation is reported separately. An untrusted private CA does not hide observed hybrid capability, but it prevents a claim that the endpoint is correctly trusted.
 
 `Hybrid-Required` concerns the TLS **key-exchange group**, not the certificate. A server may require the ML-KEM hybrid group while still presenting an RSA or ECDSA certificate. That protects session establishment from classical-key-exchange fallback but is not yet PQC certificate authentication.
+
+## Gateway API
+
+The optional gateway.networking.k8s.io/v1 list records configured HTTPS/TLS
+listener names, ports and direct Secret references. It reads no Secret via
+a reference, including cross-namespace references. A passthrough listener
+is not evidence of termination. No Gateway address is probed.
 
 ## Linkerd workload enrollment
 

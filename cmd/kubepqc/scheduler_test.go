@@ -44,7 +44,7 @@ func TestRunScanTasksStopsQueueingAfterCancellation(t *testing.T) {
 	started := make(chan struct{})
 	release := make(chan struct{})
 	tasks := []scanTask{
-		{key: "first", run: func(context.Context) []finding { close(started); <-release; return nil }},
+		{key: "first", run: func(context.Context) []finding { close(started); <-release; return []finding{{Target: "completed"}} }},
 		{key: "second", run: func(context.Context) []finding { return []finding{{Target: "unexpected"}} }},
 	}
 	done := make(chan scanStats, 1)
@@ -55,5 +55,15 @@ func TestRunScanTasksStopsQueueingAfterCancellation(t *testing.T) {
 	stats := <-done
 	if stats.Canceled != 1 || stats.Completed != 1 {
 		t.Fatalf("unexpected stats: %#v", stats)
+	}
+}
+
+func TestInFlightCancellationWithoutEvidence(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	tasks := []scanTask{{key: "in-flight", run: func(ctx context.Context) []finding { cancel(); return nil }}}
+	rows, stats := runScanTasks(ctx, scanConfig{MaxConcurrency: 1}, tasks)
+	if len(rows) > 0 || stats.Completed != 0 || stats.Canceled != 1 {
+		t.Fatal("interrupted task counted as completed")
 	}
 }

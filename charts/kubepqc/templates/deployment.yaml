@@ -1,3 +1,18 @@
+{{- $bundled := and .Values.history.enabled (not .Values.history.external) -}}
+{{- $scanner := .Values.scanner -}}
+{{- $cluster := eq (include "kubepqc.namespace" .) "" -}}
+{{- if and (or $scanner.secretNamespaces $scanner.allowClusterWideSecrets) (not (and $cluster $scanner.includeSecrets)) -}}
+{{- fail "secretNamespaces and allowClusterWideSecrets require cluster-wide discovery, an empty scanner.namespace and scanner.includeSecrets=true" -}}
+{{- end -}}
+{{- if and $scanner.secretNamespaces $scanner.allowClusterWideSecrets -}}
+{{- fail "Do not combine secretNamespaces and allowClusterWideSecrets" -}}
+{{- end -}}
+{{- if and $cluster $scanner.includeSecrets (empty $scanner.secretNamespaces) (not $scanner.allowClusterWideSecrets) -}}
+{{- fail "Set scanner.secretNamespaces or explicitly allow cluster-wide Secret reads. To disable Secret discovery, set scanner.includeSecrets=false." -}}
+{{- end -}}
+{{- if and $scanner.trustedCABundle $scanner.trustClusterCA -}}
+{{- fail "Choose one additional trust source, scanner.trustedCABundle or scanner.trustClusterCA" -}}
+{{- end -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -13,19 +28,59 @@ spec:
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: {{ include "kubepqc.name" . }}
-        app.kubernetes.io/instance: {{ .Release.Name }}
-      {{- with .Values.podAnnotations }}
+        {{- include "kubepqc.scannerSelector" . | nindent 8 }}
+      {{- if or .Values.podAnnotations .Values.scanner.trustedCABundle }}
       annotations:
+        {{- if .Values.scanner.trustedCABundle }}
+        checksum/trusted-ca: {{ .Values.scanner.trustedCABundle | sha256sum }}
+        {{- end }}
+      {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- end }}
     spec:
       serviceAccountName: {{ include "kubepqc.serviceAccountName" . }}
+      enableServiceLinks: false
       securityContext:
         seccompProfile: {type: RuntimeDefault}
       {{- with .Values.image.pullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if $bundled }}
+      initContainers:
+        - name: wait-for-postgres
+          image: {{ .Values.history.postgres.image | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              remaining=60
+              while [ "$remaining" -gt 0 ]; do
+                pg_isready -q -h "$PGHOST" -p 5432 -U kubepqc -d kubepqc -t 2 && exit 0
+                remaining=$((remaining - 1))
+                sleep 3
+              done
+              echo "Timed out waiting for PostgreSQL" >&2
+              exit 1
+          env:
+            - name: PGHOST
+              value: {{ include "kubepqc.postgresName" . | quote }}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            # Keep the scanner's auto-mounted API credentials out of this container.
+            - name: no-api-token
+              mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+              readOnly: true
       {{- end }}
       containers:
         - name: kubepqc
@@ -38,21 +93,49 @@ spec:
             - --timeout={{ .Values.scanner.timeout }}
             - --max-concurrency={{ .Values.scanner.maxConcurrency }}
             - --retry-attempts={{ .Values.scanner.retryAttempts }}
+            - --cluster-domain={{ .Values.scanner.clusterDomain }}
+            - --include-secrets={{ .Values.scanner.includeSecrets }}
+            {{- with .Values.scanner.secretNamespaces }}
+            - --secret-namespaces={{ join "," . }}
+            {{- end }}
+            - --update-policy-status={{ .Values.rbac.updatePolicyStatus }}
             {{- if .Values.scanner.includePodEndpoints }}
             - --include-pod-endpoints
             {{- end }}
-            {{- if .Values.scanner.namespace }}
-            - --namespace={{ .Values.scanner.namespace }}
+            {{- with include "kubepqc.namespace" . }}
+            - --namespace={{ . }}
             {{- end }}
             {{- if .Values.scanner.trustedCABundle }}
             - --ca-file=/var/run/kubepqc/ca.crt
+            {{- else if .Values.scanner.trustClusterCA }}
+            - --ca-file=/var/run/secrets/kubernetes.io/serviceaccount/ca.crt
             {{- end }}
+          {{- if .Values.history.enabled }}
+          {{- $secret := required "history.existingSecret is required for persistent history" .Values.history.existingSecret }}
+          env:
+            - name: KUBEPQC_HISTORY_SCOPE
+              value: {{ default (printf "%s/%s" .Release.Namespace .Release.Name) .Values.history.scope | quote }}
+            - name: KUBEPQC_HISTORY_LIMIT
+              value: {{ .Values.history.limit | quote }}
+            {{- if .Values.history.external }}
+            - name: KUBEPQC_DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: {{ $secret | quote }}, key: url}
+            {{- else }}
+            - name: KUBEPQC_POSTGRES_HOST
+              value: {{ include "kubepqc.postgresName" . | quote }}
+            - name: KUBEPQC_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: {{ $secret | quote }}, key: password}
+            {{- end }}
+          {{- end }}
           ports:
             - name: http
               containerPort: 8080
           readinessProbe:
-            httpGet: {path: /healthz, port: http}
+            httpGet: {path: /readyz, port: http}
             initialDelaySeconds: 3
+            timeoutSeconds: 3
           livenessProbe:
             httpGet: {path: /healthz, port: http}
             initialDelaySeconds: 10
@@ -70,11 +153,17 @@ spec:
               mountPath: /var/run/kubepqc
               readOnly: true
           {{- end }}
-      {{- if .Values.scanner.trustedCABundle }}
+      {{- if or .Values.scanner.trustedCABundle $bundled }}
       volumes:
+        {{- if $bundled }}
+        - name: no-api-token
+          emptyDir: {}
+        {{- end }}
+        {{- if .Values.scanner.trustedCABundle }}
         - name: trusted-ca
           configMap:
             name: {{ include "kubepqc.fullname" . }}-trusted-ca
+        {{- end }}
       {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:

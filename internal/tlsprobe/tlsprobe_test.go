@@ -1,19 +1,25 @@
 package tlsprobe
 
-import "testing"
+import (
+	"context"
+	"errors"
+	"io"
+	"net"
+	"testing"
+)
 
-func TestDescribeStrictness(t *testing.T) {
-	tests := []struct {
-		hybrid, fallback bool
-		want             string
-	}{
-		{false, false, "Endpoint does not accept X25519MLKEM768 hybrid key exchange"},
-		{true, true, "Hybrid X25519MLKEM768 is supported; classical X25519/P-256 fallback remains enabled"},
-		{true, false, "Hybrid X25519MLKEM768 is accepted and classical X25519/P-256-only handshakes are rejected"},
+func TestOnlyExplicitOfferRejectionYieldsFalse(t *testing.T) {
+	for _, e := range []error{context.DeadlineExceeded, context.Canceled, io.EOF, errors.New("timeout"), &net.OpError{Op: "remote error", Err: errors.New("tls: internal error")}} {
+		if Result(e) != nil {
+			t.Errorf("%v was treated as conclusive", e)
+		}
 	}
-	for _, test := range tests {
-		if got := DescribeStrictness(test.hybrid, test.fallback); got != test.want {
-			t.Fatalf("DescribeStrictness(%t, %t) = %q", test.hybrid, test.fallback, got)
+	if v := Result(nil); v == nil || !*v {
+		t.Fatal("acceptance not recorded")
+	}
+	for _, msg := range []string{"tls: protocol version not supported", "tls: handshake failure"} {
+		if v := Result(&net.OpError{Op: "remote error", Err: errors.New(msg)}); v == nil || *v {
+			t.Fatal(msg)
 		}
 	}
 }

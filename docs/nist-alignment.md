@@ -38,7 +38,7 @@ the asset type and policy profile.
 
 | Topic | Reference | Current platform use |
 | --- | --- | --- |
-| ML-KEM key establishment | FIPS 203 | Map observed ML-KEM capability; existing TLS evidence is specifically hybrid `X25519MLKEM768` capability. |
+| ML-KEM key establishment | FIPS 203 | Map observed ML-KEM capability; keep public-key discovery, restricted offers and negotiated groups separate. |
 | ML-DSA signatures | FIPS 204 | Map recognized ML-DSA certificate public-key or signature OIDs. |
 | SLH-DSA signatures | FIPS 205 | Map recognized SLH-DSA certificate public-key or signature OIDs. |
 | Key management | SP 800-57 | Future policy and migration guidance, including asset lifetime and key-management context. |
@@ -96,9 +96,10 @@ so a security team can reproduce each conclusion.
 
 ## Current implementation status
 
-Today, KubePQC maps recognized ML-DSA and SLH-DSA certificate OIDs to FIPS 204
-and FIPS 205 and observed `X25519MLKEM768` hybrid capability to FIPS 203. The
-TLS result remains evidence of forced hybrid capability, not a claim about the
-default connection or FIPS 140-3 validation. A shared asset schema, risk
-rules, CBOM export, validation-evidence ingestion, and continuous history are
-planned work; see [ROADMAP.md](../ROADMAP.md).
+The [NIST PQC standards](https://csrc.nist.gov/projects/post-quantum-cryptography)
+map ML-KEM to FIPS 203, ML-DSA to FIPS 204 and SLH-DSA to FIPS 205.
+This change extends the [recognized identifiers](slh-dsa-interoperability.md)
+within those existing catalog families. No new standard is added. The
+assessment revision is `tls-pki/v2`. Observed groups and signature math
+are independently recorded. Optional history preserves each original
+snapshot and its versions. No authoritative FIPS module evidence is ingested.

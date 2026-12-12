@@ -67,11 +67,13 @@ overwriting commits that you do not have locally.
 
 ## Development workflow
 
-KubePQC requires Go 1.24 or newer. Make a focused branch, write or update
+KubePQC requires Go 1.26 or newer. Use Go 1.27 for the full TLS feature set and Node 22 to build the console. Make a focused branch, write or update
 tests with the behaviour, and run the checks below before opening a pull
 request:
 
 ```sh
+make web
+(cd web && npm test)
 gofmt -w cmd internal
 go vet ./...
 go test ./...

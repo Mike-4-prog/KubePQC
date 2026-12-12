@@ -1,81 +1,82 @@
-// Package tlsprobe performs capability probes without bypassing certificate
-// validation in the caller's security decision. The handshake itself skips
-// verification solely to collect cryptographic capability evidence; callers
-// must validate the returned certificate chain separately.
+// Package tlsprobe measures capabilities independently of certificate trust.
 package tlsprobe
 
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"net"
 	"time"
 )
 
-// Connect verifies that a server completes a TLS 1.3 handshake while offering
-// exactly the supplied key-exchange groups. Certificate validation is left to
-// the caller because capability probes often target private PKI.
-func Connect(ctx context.Context, address, serverName string, timeout time.Duration, curves []tls.CurveID) error {
-	dialer := &net.Dialer{Timeout: timeout}
-	conn, err := (&tls.Dialer{NetDialer: dialer, Config: &tls.Config{
-		ServerName:         serverName,
-		MinVersion:         tls.VersionTLS13,
-		CurvePreferences:   curves,
-		InsecureSkipVerify: true, // #nosec G402 -- caller separately validates the chain.
-	}}).DialContext(ctx, "tcp", address)
+// The returned CurveID, never the offered set, is the evidence of which
+// group was actually selected. MLKEM1024 is optional in newer Go builds.
+const MLKEM1024 tls.CurveID = 514
+
+func HybridName(c tls.CurveID) string {
+	switch c {
+	case tls.X25519MLKEM768:
+		return "X25519MLKEM768"
+	case tls.SecP256r1MLKEM768:
+		return "SecP256r1MLKEM768"
+	case tls.SecP384r1MLKEM1024:
+		return "SecP384r1MLKEM1024"
+	}
+	return ""
+}
+
+// Inspect closes the connection before starting any further handshake.
+// Verification is performed independently on the returned peer chain.
+func Inspect(ctx context.Context, address, name string, timeout time.Duration, minVersion, maxVersion uint16, groups []tls.CurveID) (tls.ConnectionState, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	dialer := tls.Dialer{Config: &tls.Config{
+		ServerName: name, MinVersion: minVersion, MaxVersion: maxVersion, CurvePreferences: groups,
+		InsecureSkipVerify: true, // #nosec G402 -- inspection only. No application data is exchanged.
+	}}
+	c, err := dialer.DialContext(ctx, "tcp", address)
 	if err != nil {
-		return err
+		return tls.ConnectionState{}, err
 	}
-	_ = conn.Close()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	default:
-		return nil
-	}
+	defer c.Close()
+	return c.(*tls.Conn).ConnectionState(), nil
 }
 
-// SupportsHybrid reports whether the server accepts Go's hybrid ML-KEM group.
-func SupportsHybrid(ctx context.Context, address, serverName string, timeout time.Duration) bool {
-	return Connect(ctx, address, serverName, timeout, []tls.CurveID{tls.X25519MLKEM768}) == nil
+// Result is true for acceptance, false only for an explicit TLS rejection
+// of this particular offer, and nil for a lost or inconclusive probe.
+// Go's TCP TLS layer wraps a private alert type in net.OpError.
+func Result(err error) *bool {
+	ok := err == nil
+	if !ok {
+		var op *net.OpError
+		if !errors.As(err, &op) || op.Op != "remote error" || op.Err == nil {
+			return nil
+		}
+		switch op.Err.Error() {
+		case "tls: handshake failure", "tls: protocol version not supported", "tls: insufficient security level":
+		default:
+			return nil
+		}
+	}
+	return &ok
 }
 
-// AllowsClassicalFallback reports whether a server accepts a TLS 1.3 client
-// restricted to classical key-exchange groups. A false result, combined with
-// SupportsHybrid=true, is evidence that the endpoint requires the hybrid group.
-func AllowsClassicalFallback(ctx context.Context, address, serverName string, timeout time.Duration) bool {
-	return Connect(ctx, address, serverName, timeout, []tls.CurveID{tls.X25519, tls.CurveP256}) == nil
+type Capabilities struct {
+	Hybrid, Classical, TLS12 *bool
+	HybridGroup              string
 }
 
-// AllowsTLS12 reports whether an endpoint still accepts the pre-hybrid TLS 1.2
-// protocol. A strict hybrid-only edge must reject this probe as well as a
-// classical-only TLS 1.3 key-exchange probe.
-func AllowsTLS12(ctx context.Context, address, serverName string, timeout time.Duration) bool {
-	dialer := &net.Dialer{Timeout: timeout}
-	conn, err := (&tls.Dialer{NetDialer: dialer, Config: &tls.Config{
-		ServerName:         serverName,
-		MinVersion:         tls.VersionTLS12,
-		MaxVersion:         tls.VersionTLS12,
-		InsecureSkipVerify: true, // #nosec G402 -- caller separately validates the chain.
-	}}).DialContext(ctx, "tcp", address)
-	if err != nil {
-		return false
+func Measure(ctx context.Context, address, name string, timeout time.Duration) Capabilities {
+	probe := func(version uint16, groups ...tls.CurveID) (tls.ConnectionState, *bool) {
+		state, err := Inspect(ctx, address, name, timeout, version, version, groups)
+		return state, Result(err)
 	}
-	_ = conn.Close()
-	select {
-	case <-ctx.Done():
-		return false
-	default:
-		return true
+	state, hybrid := probe(tls.VersionTLS13, tls.X25519MLKEM768, tls.SecP256r1MLKEM768, tls.SecP384r1MLKEM1024)
+	group := HybridName(state.CurveID)
+	if hybrid != nil && *hybrid && group == "" {
+		hybrid = nil
 	}
-}
-
-// DescribeStrictness gives the evidence wording used in reports.
-func DescribeStrictness(hybrid, classicalFallback bool) string {
-	if !hybrid {
-		return "Endpoint does not accept X25519MLKEM768 hybrid key exchange"
-	}
-	if classicalFallback {
-		return "Hybrid X25519MLKEM768 is supported; classical X25519/P-256 fallback remains enabled"
-	}
-	return "Hybrid X25519MLKEM768 is accepted and classical X25519/P-256-only handshakes are rejected"
+	_, classical := probe(tls.VersionTLS13, tls.X25519, tls.CurveP256, tls.CurveP384, tls.CurveP521)
+	_, tls12 := probe(tls.VersionTLS12)
+	return Capabilities{Hybrid: hybrid, Classical: classical, TLS12: tls12, HybridGroup: group}
 }

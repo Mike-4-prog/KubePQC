@@ -3,15 +3,12 @@
 package certinventory
 
 import (
+	"bytes"
 	"crypto/x509"
 	"encoding/asn1"
 	"fmt"
 	"time"
 
-	"github.com/cloudflare/circl/sign/mldsa/mldsa44"
-	"github.com/cloudflare/circl/sign/mldsa/mldsa65"
-	"github.com/cloudflare/circl/sign/mldsa/mldsa87"
-	"github.com/cloudflare/circl/sign/slhdsa"
 	"github.com/jasperjumelet/kubepqc/internal/standards"
 )
 
@@ -79,10 +76,11 @@ const (
 // why a recognized signature could not be checked.
 type Verification struct {
 	Status VerificationStatus `json:"status"`
+	Issuer string             `json:"issuer,omitempty"` // next or self, only when a signature check ran
 	Detail string             `json:"detail,omitempty"`
 }
 
-// ChainEntry is the non-secret ML-DSA-relevant inventory for one certificate
+// ChainEntry is the non-secret algorithm inventory for one certificate
 // in the presented or configured chain, in leaf-to-root order.
 type ChainEntry struct {
 	PublicKey             Algorithm    `json:"publicKey"`
@@ -109,8 +107,14 @@ type Metadata struct {
 	CertificateParsed     bool         `json:"certificateParsed"`
 }
 
+const (
+	MaxChainCertificates = 32
+	MaxCertificateBytes  = 256 << 10
+)
+
 type algorithmIdentifier struct {
-	Algorithm asn1.ObjectIdentifier
+	Algorithm  asn1.ObjectIdentifier
+	Parameters asn1.RawValue `asn1:"optional"`
 }
 
 type certificateWire struct {
@@ -120,7 +124,6 @@ type certificateWire struct {
 }
 
 type tbsCertificateWire struct {
-	Raw              asn1.RawContent
 	Version          asn1.RawValue `asn1:"optional,explicit,tag:0"`
 	SerialNumber     asn1.RawValue
 	Signature        algorithmIdentifier
@@ -135,345 +138,172 @@ type subjectPublicKeyInfo struct {
 	SubjectPublicKey asn1.BitString
 }
 
-// Inspect returns inventory for a certificate successfully parsed by Go.
+// decodedCertificate is scan-local. It must not be added to a report.
+type decodedCertificate struct {
+	cert   certificateWire
+	tbs    tbsCertificateWire
+	usable bool
+}
+
+func decode(raw []byte) (decodedCertificate, error) {
+	var d decodedCertificate
+	if len(raw) > MaxCertificateBytes {
+		return d, fmt.Errorf("certificate exceeds %d bytes", MaxCertificateBytes)
+	}
+	if rest, err := asn1.Unmarshal(raw, &d.cert); err != nil || len(rest) != 0 {
+		return decodedCertificate{}, fmt.Errorf("invalid certificate encoding")
+	}
+	if rest, err := asn1.Unmarshal(d.cert.TBSCertificate.FullBytes, &d.tbs); err != nil || len(rest) != 0 {
+		return decodedCertificate{}, fmt.Errorf("invalid TBSCertificate encoding")
+	}
+	if len(d.cert.SignatureAlgorithm.Algorithm) > 128 || len(d.tbs.SubjectPublicKey.Algorithm.Algorithm) > 128 {
+		return decodedCertificate{}, fmt.Errorf("algorithm identifier too long")
+	}
+	return d, nil
+}
+
+// Inspect returns metadata for a certificate already parsed by Go.
 func Inspect(cert *x509.Certificate) Metadata {
-	metadata := Metadata{
-		PublicKey:             classifyPublicKey(cert.PublicKeyAlgorithm, nil),
-		Signature:             classifySignature(cert.SignatureAlgorithm, nil),
-		Issuer:                cert.Issuer.String(),
-		Subject:               cert.Subject.String(),
-		NotBefore:             cert.NotBefore.UTC(),
-		NotAfter:              cert.NotAfter.UTC(),
-		PublicKeyBits:         publicKeyBits(cert.PublicKey),
-		CertificateParsed:     true,
-		SignatureVerification: Verification{Status: VerificationNotAttempted},
-	}
-	if signatureOID, publicKeyOID, err := algorithmOIDs(cert.Raw); err == nil {
-		metadata.Signature = classifySignature(cert.SignatureAlgorithm, signatureOID)
-		metadata.PublicKey = classifyPublicKey(cert.PublicKeyAlgorithm, publicKeyOID)
-	}
-	return metadata
+	d, _ := decode(cert.Raw)
+	return d.metadata(cert)
 }
 
-// InspectDER extracts algorithm OIDs even when Go cannot parse a newer public
-// key or signature algorithm. In that case it returns partial metadata and a
-// parse error; callers can still report the recognized unsupported algorithm.
+func (d *decodedCertificate) metadata(cert *x509.Certificate) Metadata {
+	m := Metadata{SignatureVerification: Verification{Status: VerificationNotAttempted}}
+	var publicKey x509.PublicKeyAlgorithm
+	var signature x509.SignatureAlgorithm
+	if cert != nil {
+		publicKey, signature = cert.PublicKeyAlgorithm, cert.SignatureAlgorithm
+		m.Issuer, m.Subject = cert.Issuer.String(), cert.Subject.String()
+		m.NotBefore, m.NotAfter = cert.NotBefore.UTC(), cert.NotAfter.UTC()
+		m.PublicKeyBits = publicKeyBits(cert.PublicKey)
+		m.CertificateParsed = true
+	}
+	m.PublicKey = classifyPublicKey(publicKey, d.tbs.SubjectPublicKey.Algorithm.Algorithm)
+	m.Signature = classifySignature(signature, d.cert.SignatureAlgorithm.Algorithm)
+	return m
+}
+
+// InspectDER retains recognized OIDs on profile and X.509 parse errors so a
+// caller can distinguish discovery from successful signature verification.
 func InspectDER(raw []byte) (Metadata, error) {
-	signatureOID, publicKeyOID, oidErr := algorithmOIDs(raw)
-	metadata := Metadata{
-		Signature:             classifySignature(x509.UnknownSignatureAlgorithm, signatureOID),
-		PublicKey:             classifyPublicKey(x509.UnknownPublicKeyAlgorithm, publicKeyOID),
-		SignatureVerification: Verification{Status: VerificationNotAttempted},
-	}
-	cert, err := x509.ParseCertificate(raw)
-	if err != nil {
-		if oidErr != nil {
-			return metadata, fmt.Errorf("parse certificate algorithms: %w", oidErr)
-		}
-		return metadata, err
-	}
-	return Inspect(cert), nil
+	m, _, err := inspectDER(raw)
+	return m, err
 }
 
-// InspectChainDER inventories every supplied certificate and verifies an
-// ML-DSA or SLH-DSA certificate signature against the next issuer certificate.
-// The last certificate is checked against itself only when it is PQC self-signed.
-// This verifies signatures only; it does not establish trust, path validity,
-// name constraints, or certificate-chain completeness.
-func InspectChainDER(rawCertificates [][]byte) (Metadata, error) {
-	if len(rawCertificates) == 0 {
-		return Metadata{}, fmt.Errorf("no certificates")
+func inspectDER(raw []byte) (Metadata, decodedCertificate, error) {
+	d, err := decode(raw)
+	if err != nil {
+		return d.metadata(nil), d, err
 	}
+	cert, parseErr := x509.ParseCertificate(raw)
+	m := d.metadata(cert)
+	// Go also checks the exact inner and outer AlgorithmIdentifier encodings.
+	// Unknown key types may parse without providing a working verifier.
+	if parseErr != nil {
+		return m, d, fmt.Errorf("certificate cannot be parsed by X.509")
+	}
+	if err := d.checkProfile(m); err != nil {
+		return m, d, err
+	}
+	d.usable = true
+	return m, d, nil
+}
 
-	entries := make([]ChainEntry, 0, len(rawCertificates))
+func (d *decodedCertificate) checkProfile(m Metadata) error {
+	spki := d.tbs.SubjectPublicKey
+	if mlKEM[m.Signature.OID] != nil {
+		return fmt.Errorf("ML-KEM is not a signature algorithm")
+	}
+	if m.Signature.Family == "ml-dsa" || m.Signature.Family == "slh-dsa" {
+		if len(d.cert.SignatureAlgorithm.Parameters.FullBytes) != 0 ||
+			d.cert.SignatureValue.BitLength%8 != 0 {
+			return fmt.Errorf("invalid PQC signature encoding or parameters")
+		}
+	}
+	if m.PublicKey.Family != "ml-kem" && m.PublicKey.Family != "ml-dsa" && m.PublicKey.Family != "slh-dsa" {
+		return nil
+	}
+	if len(spki.Algorithm.Parameters.FullBytes) != 0 || spki.SubjectPublicKey.BitLength%8 != 0 {
+		return fmt.Errorf("invalid PQC public key encoding or parameters")
+	}
+	key, id := spki.SubjectPublicKey.Bytes, m.PublicKey.OID
+	switch m.PublicKey.Family {
+	case "ml-kem":
+		// CIRCL also checks the modulus encoding of the encapsulation key.
+		if _, err := mlKEM[id].UnmarshalBinaryPublicKey(key); err != nil {
+			return fmt.Errorf("invalid ML-KEM public key")
+		}
+	case "ml-dsa":
+		if len(key) != mlDSA[id].PublicKeySize() {
+			return fmt.Errorf("invalid ML-DSA public key length")
+		}
+	case "slh-dsa":
+		if len(key) != slhDSA[id].id.Scheme().PublicKeySize() {
+			return fmt.Errorf("invalid SLH-DSA public key length")
+		}
+	}
+	return nil
+}
+
+// InspectChainDER checks the next supplied issuer, or the final certificate's
+// own key if it is self-issued. This verifies signatures only, without building
+// a path, selecting a trust anchor, or establishing name or policy validity.
+func InspectChainDER(rawCertificates [][]byte) (Metadata, error) {
+	if len(rawCertificates) == 0 || len(rawCertificates) > MaxChainCertificates {
+		return Metadata{}, fmt.Errorf("expected 1 to %d certificates", MaxChainCertificates)
+	}
 	var leaf Metadata
 	var firstErr error
+	entries := make([]ChainEntry, len(rawCertificates))
+	decoded := make([]decodedCertificate, len(rawCertificates))
 	for i, raw := range rawCertificates {
-		metadata, err := InspectDER(raw)
+		m, d, err := inspectDER(raw)
 		if i == 0 {
-			leaf = metadata
+			leaf = m
 		}
 		if err != nil && firstErr == nil {
-			firstErr = err
+			firstErr = fmt.Errorf("certificate %d: %w", i+1, err)
 		}
-		issuer := raw
-		if i+1 < len(rawCertificates) {
-			issuer = rawCertificates[i+1]
+		decoded[i] = d
+		entries[i] = ChainEntry{PublicKey: m.PublicKey, Signature: m.Signature, SignatureVerification: m.SignatureVerification}
+	}
+	for i, entry := range entries {
+		if entry.Signature.Family != "ml-dsa" && entry.Signature.Family != "slh-dsa" {
+			continue
 		}
-		verification := verifyCertificatePQC(raw, issuer)
-		if verification.Status != VerificationNotAttempted {
-			metadata.SignatureVerification = verification
-			if i == 0 {
-				leaf.SignatureVerification = verification
-			}
-		}
-		entries = append(entries, ChainEntry{
-			PublicKey: metadata.PublicKey, Signature: metadata.Signature,
-			SignatureVerification: metadata.SignatureVerification,
-		})
+		issuer := min(i+1, len(entries)-1)
+		entries[i].SignatureVerification = verifyCertificatePQC(&decoded[i], &decoded[issuer])
 	}
 	leaf.Chain = entries
+	leaf.SignatureVerification = entries[0].SignatureVerification
 	return leaf, firstErr
 }
 
-// VerifyMLDSA verifies a pure ML-DSA signature (empty context string) using
-// the FIPS 204 parameter set named by oid. It accepts only exact-size public
-// keys and signatures, avoiding algorithm substitution or truncated input.
-func VerifyMLDSA(oid asn1.ObjectIdentifier, publicKey, message, signature []byte) Verification {
-	switch oid.String() {
-	case "2.16.840.1.101.3.4.3.17":
-		if len(publicKey) != mldsa44.PublicKeySize || len(signature) != mldsa44.SignatureSize {
-			return Verification{Status: VerificationInvalid, Detail: "ML-DSA-44 key or signature has an invalid length"}
-		}
-		var encoded [mldsa44.PublicKeySize]byte
-		copy(encoded[:], publicKey)
-		var key mldsa44.PublicKey
-		key.Unpack(&encoded)
-		if mldsa44.Verify(&key, message, nil, signature) {
-			return Verification{Status: VerificationVerified}
-		}
-	case "2.16.840.1.101.3.4.3.18":
-		if len(publicKey) != mldsa65.PublicKeySize || len(signature) != mldsa65.SignatureSize {
-			return Verification{Status: VerificationInvalid, Detail: "ML-DSA-65 key or signature has an invalid length"}
-		}
-		var encoded [mldsa65.PublicKeySize]byte
-		copy(encoded[:], publicKey)
-		var key mldsa65.PublicKey
-		key.Unpack(&encoded)
-		if mldsa65.Verify(&key, message, nil, signature) {
-			return Verification{Status: VerificationVerified}
-		}
-	case "2.16.840.1.101.3.4.3.19":
-		if len(publicKey) != mldsa87.PublicKeySize || len(signature) != mldsa87.SignatureSize {
-			return Verification{Status: VerificationInvalid, Detail: "ML-DSA-87 key or signature has an invalid length"}
-		}
-		var encoded [mldsa87.PublicKeySize]byte
-		copy(encoded[:], publicKey)
-		var key mldsa87.PublicKey
-		key.Unpack(&encoded)
-		if mldsa87.Verify(&key, message, nil, signature) {
-			return Verification{Status: VerificationVerified}
-		}
-	default:
-		return Verification{Status: VerificationUnsupported, Detail: "not an ML-DSA algorithm identifier"}
+func verifyCertificatePQC(child, issuer *decodedCertificate) Verification {
+	if !child.usable || !issuer.usable {
+		return Verification{Status: VerificationUnsupported, Detail: "certificate or issuer has invalid or unsupported encoding"}
 	}
-	return Verification{Status: VerificationInvalid, Detail: "ML-DSA signature did not verify"}
-}
-
-// VerifySLHDSA verifies a pure SLH-DSA signature (empty context string) using
-// the FIPS 205 parameter set named by oid. Certificate signatures are pure
-// signatures, not HashSLH-DSA signatures.
-func VerifySLHDSA(oid asn1.ObjectIdentifier, publicKey, message, signature []byte) Verification {
-	id, ok := slhDSAID(oid)
-	if !ok {
-		return Verification{Status: VerificationUnsupported, Detail: "not an SLH-DSA algorithm identifier"}
+	// A non-self-issued last entry has no supplied issuer. Trying its own
+	// public key would misreport an incomplete chain as an invalid signature.
+	if !bytes.Equal(child.tbs.Issuer.FullBytes, issuer.tbs.Subject.FullBytes) {
+		return Verification{Status: VerificationUnsupported, Detail: "matching issuer certificate not supplied in chain order"}
 	}
-	key := slhdsa.PublicKey{ID: id}
-	if err := key.UnmarshalBinary(publicKey); err != nil {
-		return Verification{Status: VerificationInvalid, Detail: "SLH-DSA public key has an invalid length or encoding"}
+	oid := child.cert.SignatureAlgorithm.Algorithm
+	if !oid.Equal(issuer.tbs.SubjectPublicKey.Algorithm.Algorithm) {
+		return Verification{Status: VerificationUnsupported, Detail: "issuer key and signature algorithm identifiers differ"}
 	}
-	if slhdsa.Verify(&key, slhdsa.NewMessage(message), signature, nil) {
-		return Verification{Status: VerificationVerified}
+	key := issuer.tbs.SubjectPublicKey.SubjectPublicKey.Bytes
+	tbs, signature := child.cert.TBSCertificate.FullBytes, child.cert.SignatureValue.Bytes
+	var v Verification
+	if mlDSA[oid.String()] != nil {
+		v = VerifyMLDSA(oid, key, tbs, signature)
+	} else {
+		v = VerifySLHDSA(oid, key, tbs, signature)
 	}
-	return Verification{Status: VerificationInvalid, Detail: "SLH-DSA signature did not verify"}
-}
-
-func slhDSAID(oid asn1.ObjectIdentifier) (slhdsa.ID, bool) {
-	// NIST Computer Security Objects Register assignments, FIPS 205.
-	switch oid.String() {
-	case "2.16.840.1.101.3.4.3.20":
-		return slhdsa.SHA2_128s, true
-	case "2.16.840.1.101.3.4.3.21":
-		return slhdsa.SHA2_128f, true
-	case "2.16.840.1.101.3.4.3.22":
-		return slhdsa.SHA2_192s, true
-	case "2.16.840.1.101.3.4.3.23":
-		return slhdsa.SHA2_192f, true
-	case "2.16.840.1.101.3.4.3.24":
-		return slhdsa.SHA2_256s, true
-	case "2.16.840.1.101.3.4.3.25":
-		return slhdsa.SHA2_256f, true
-	case "2.16.840.1.101.3.4.3.26":
-		return slhdsa.SHAKE_128s, true
-	case "2.16.840.1.101.3.4.3.27":
-		return slhdsa.SHAKE_128f, true
-	case "2.16.840.1.101.3.4.3.28":
-		return slhdsa.SHAKE_192s, true
-	case "2.16.840.1.101.3.4.3.29":
-		return slhdsa.SHAKE_192f, true
-	case "2.16.840.1.101.3.4.3.30":
-		return slhdsa.SHAKE_256s, true
-	case "2.16.840.1.101.3.4.3.31":
-		return slhdsa.SHAKE_256f, true
-	default:
-		return 0, false
+	v.Issuer = "next"
+	if child == issuer || bytes.Equal(tbs, issuer.cert.TBSCertificate.FullBytes) {
+		v.Issuer = "self"
 	}
-}
-
-func verifyCertificatePQC(childDER, issuerDER []byte) Verification {
-	child, err := parseWire(childDER)
-	if err != nil {
-		return Verification{Status: VerificationNotAttempted}
-	}
-	signature := knownOID(child.signatureOID)
-	if signature.Family != "ml-dsa" && signature.Family != "slh-dsa" {
-		return Verification{Status: VerificationNotAttempted}
-	}
-	issuer, err := parseWire(issuerDER)
-	if err != nil {
-		return Verification{Status: VerificationUnsupported, Detail: "issuer certificate could not be decoded"}
-	}
-	if !issuer.publicKeyOID.Equal(child.signatureOID) {
-		return Verification{Status: VerificationUnsupported, Detail: "issuer public-key algorithm does not match the PQC signature algorithm"}
-	}
-	if signature.Family == "ml-dsa" {
-		return VerifyMLDSA(child.signatureOID, issuer.publicKey, child.tbsDER, child.signature)
-	}
-	return VerifySLHDSA(child.signatureOID, issuer.publicKey, child.tbsDER, child.signature)
-}
-
-type certificateAlgorithms struct {
-	signatureOID asn1.ObjectIdentifier
-	publicKeyOID asn1.ObjectIdentifier
-	publicKey    []byte
-	tbsDER       []byte
-	signature    []byte
-}
-
-func parseWire(raw []byte) (certificateAlgorithms, error) {
-	var certificate certificateWire
-	if rest, err := asn1.Unmarshal(raw, &certificate); err != nil || len(rest) != 0 {
-		if err != nil {
-			return certificateAlgorithms{}, err
-		}
-		return certificateAlgorithms{}, fmt.Errorf("trailing data after certificate")
-	}
-	var tbs tbsCertificateWire
-	if rest, err := asn1.Unmarshal(certificate.TBSCertificate.FullBytes, &tbs); err != nil || len(rest) != 0 {
-		if err != nil {
-			return certificateAlgorithms{}, err
-		}
-		return certificateAlgorithms{}, fmt.Errorf("trailing data after TBSCertificate")
-	}
-	return certificateAlgorithms{certificate.SignatureAlgorithm.Algorithm, tbs.SubjectPublicKey.Algorithm.Algorithm, tbs.SubjectPublicKey.SubjectPublicKey.Bytes, certificate.TBSCertificate.FullBytes, certificate.SignatureValue.Bytes}, nil
-}
-
-func algorithmOIDs(raw []byte) (signatureOID, publicKeyOID asn1.ObjectIdentifier, err error) {
-	var certificate certificateWire
-	if rest, unmarshalErr := asn1.Unmarshal(raw, &certificate); unmarshalErr != nil || len(rest) != 0 {
-		if unmarshalErr != nil {
-			return nil, nil, unmarshalErr
-		}
-		return nil, nil, fmt.Errorf("trailing data after certificate")
-	}
-	var tbs tbsCertificateWire
-	if rest, unmarshalErr := asn1.Unmarshal(certificate.TBSCertificate.FullBytes, &tbs); unmarshalErr != nil || len(rest) != 0 {
-		if unmarshalErr != nil {
-			return nil, nil, unmarshalErr
-		}
-		return nil, nil, fmt.Errorf("trailing data after TBSCertificate")
-	}
-	return certificate.SignatureAlgorithm.Algorithm, tbs.SubjectPublicKey.Algorithm.Algorithm, nil
-}
-
-func classifyPublicKey(algorithm x509.PublicKeyAlgorithm, oid asn1.ObjectIdentifier) Algorithm {
-	if known := knownOID(oid); known.Name != "" {
-		if algorithm != x509.UnknownPublicKeyAlgorithm {
-			known.Status = PostQuantum
-			known.X509ValidationSupport = X509ValidationSupported
-		}
-		return known
-	}
-	switch algorithm {
-	case x509.RSA:
-		return Algorithm{Name: "RSA", Family: "rsa", Recognition: Recognized, X509ValidationSupport: X509ValidationSupported, Status: Classical, OID: oid.String()}
-	case x509.ECDSA:
-		return Algorithm{Name: "ECDSA", Family: "ecdsa", Recognition: Recognized, X509ValidationSupport: X509ValidationSupported, Status: Classical, OID: oid.String()}
-	case x509.Ed25519:
-		return Algorithm{Name: "Ed25519", Family: "ed25519", Recognition: Recognized, X509ValidationSupport: X509ValidationSupported, Status: Classical, OID: oid.String()}
-	default:
-		return unknownAlgorithm(oid)
-	}
-}
-
-func classifySignature(algorithm x509.SignatureAlgorithm, oid asn1.ObjectIdentifier) Algorithm {
-	if known := knownOID(oid); known.Name != "" {
-		if algorithm != x509.UnknownSignatureAlgorithm {
-			known.Status = PostQuantum
-			known.X509ValidationSupport = X509ValidationSupported
-		}
-		return known
-	}
-	if algorithm != x509.UnknownSignatureAlgorithm {
-		return Algorithm{Name: algorithm.String(), Family: signatureFamily(algorithm), Recognition: Recognized, X509ValidationSupport: X509ValidationSupported, Status: Classical, OID: oid.String()}
-	}
-	return unknownAlgorithm(oid)
-}
-
-func signatureFamily(algorithm x509.SignatureAlgorithm) string {
-	switch algorithm {
-	case x509.MD2WithRSA, x509.MD5WithRSA, x509.SHA1WithRSA, x509.SHA256WithRSA, x509.SHA384WithRSA, x509.SHA512WithRSA, x509.SHA256WithRSAPSS, x509.SHA384WithRSAPSS, x509.SHA512WithRSAPSS:
-		return "rsa"
-	case x509.ECDSAWithSHA1, x509.ECDSAWithSHA256, x509.ECDSAWithSHA384, x509.ECDSAWithSHA512:
-		return "ecdsa"
-	case x509.PureEd25519:
-		return "ed25519"
-	default:
-		return "classical"
-	}
-}
-
-func unknownAlgorithm(oid asn1.ObjectIdentifier) Algorithm {
-	result := Algorithm{Name: "Unknown", Family: "unknown", Recognition: RecognitionUnknown, X509ValidationSupport: X509ValidationUnknown, Status: Unknown}
-	if len(oid) > 0 {
-		result.OID = oid.String()
-	}
-	return result
-}
-
-func knownOID(oid asn1.ObjectIdentifier) Algorithm {
-	if len(oid) == 0 {
-		return Algorithm{}
-	}
-	for _, known := range pqcAlgorithms {
-		if oid.Equal(known.oid) {
-			return Algorithm{Name: known.name, Family: known.family, Recognition: Recognized, X509ValidationSupport: X509ValidationUnsupported, Status: Unsupported, OID: oid.String(), NISTStandards: standards.ForAlgorithm(known.family)}
-		}
-	}
-	return Algorithm{}
-}
-
-type knownAlgorithm struct {
-	oid    asn1.ObjectIdentifier
-	name   string
-	family string
-}
-
-// pqcAlgorithms is intentionally data-only. Additions require no scanner-flow
-// changes and are testable by OID, even before Go gains X.509 support.
-var pqcAlgorithms = []knownAlgorithm{
-	{asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 17}, "ML-DSA-44", "ml-dsa"},
-	{asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 18}, "ML-DSA-65", "ml-dsa"},
-	{asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 19}, "ML-DSA-87", "ml-dsa"},
-	{asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 20}, "SLH-DSA-SHA2-128s", "slh-dsa"},
-	{asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 21}, "SLH-DSA-SHA2-128f", "slh-dsa"},
-	{asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 22}, "SLH-DSA-SHA2-192s", "slh-dsa"},
-	{asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 23}, "SLH-DSA-SHA2-192f", "slh-dsa"},
-	{asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 24}, "SLH-DSA-SHA2-256s", "slh-dsa"},
-	{asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 25}, "SLH-DSA-SHA2-256f", "slh-dsa"},
-	{asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 26}, "SLH-DSA-SHAKE-128s", "slh-dsa"},
-	{asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 27}, "SLH-DSA-SHAKE-128f", "slh-dsa"},
-	{asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 28}, "SLH-DSA-SHAKE-192s", "slh-dsa"},
-	{asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 29}, "SLH-DSA-SHAKE-192f", "slh-dsa"},
-	{asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 30}, "SLH-DSA-SHAKE-256s", "slh-dsa"},
-	{asn1.ObjectIdentifier{2, 16, 840, 1, 101, 3, 4, 3, 31}, "SLH-DSA-SHAKE-256f", "slh-dsa"},
-}
-
-func publicKeyBits(key any) int {
-	switch key := key.(type) {
-	case interface{ Size() int }:
-		return key.Size() * 8
-	default:
-		return 0
-	}
+	return v
 }

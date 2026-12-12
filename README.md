@@ -1,239 +1,132 @@
 # KubePQC
 
-[![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/kubepqc&style=flat-square)](https://artifacthub.io/packages/search?repo=kubepqc)
-[![Helm chart version](https://img.shields.io/badge/Helm%20Chart-0.1.1-0F1689?style=flat-square&logo=helm&logoColor=white)](https://artifacthub.io/packages/helm/kubepqc/kubepqc)
-[![License](https://img.shields.io/badge/License-Apache--2.0-D97706?style=flat-square&logo=apache&logoColor=white)](LICENSE)
-[![Security policy](https://img.shields.io/badge/Security-Policy-16A34A?style=flat-square&logo=github&logoColor=white)](SECURITY.md)
+<!-- release-version: 0.2.0-dev -->
 
-<!-- release-version: 0.1.1 -->
+KubePQC inventories Kubernetes TLS endpoints and certificate material for
+platform engineers. It answers three questions per finding. Which algorithm
+was found? What was actually verified? What needs attention?
 
-KubePQC is a Kubernetes-native TLS and post-quantum readiness inventory,
-evolving toward a NIST-aligned Enterprise Post-Quantum Cryptography Discovery,
-Assessment and Readiness Platform. Today it actively probes discoverable
-endpoints from inside the cluster and shows observed cryptographic posture in a
-local dashboard. It never exports private keys, raw traffic, or Secret values.
+**Development branch.** Build this checkout locally. Published 0.1.x images
+do not contain the React console, the new flags or the PostgreSQL history API.
 
-KubePQC is open source under the [Apache-2.0 License](LICENSE). Community
-standards and reporting paths are in [CONTRIBUTING.md](CONTRIBUTING.md),
-[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md).
+## Investigate a namespace
 
-> KubePQC is an evidence tool, not a guarantee that a workload is secure or quantum-safe. `Hybrid-Ready` confirms hybrid key-exchange capability; it does not imply post-quantum certificate authentication.
+1. Open **Scan details**. Check the scan scope, API failures and number of
+   assessed TLS paths. A complete TLS sample can still miss a denied API.
+2. Choose a namespace. Counts, algorithm evidence and hybrid readiness follow
+   the selection. A Service with several ports can have several findings.
+3. Filter by kind, algorithm, evidence status or TLS posture. Select **Needs
+   action** for follow-up work. Open a row to inspect the negotiated group,
+   the restricted offer, certificate identifiers, signatures and trust.
+4. Use **Latest scan** to inspect saved snapshots when history is enabled.
+   **Export JSON** downloads the entire selected snapshot, including rows
+   hidden by filters. Protect exported inventory like cluster metadata.
+5. The theme button switches between light and dark. Only this preference
+   persists in the browser.
 
-> A NIST algorithm mapping identifies a standardized algorithm only. It is not
-> cryptographic implementation validation or a FIPS 140-3 module-validation
-> claim. See [NIST alignment and assessment boundaries](docs/nist-alignment.md).
+| Finding | How to interpret it |
+| --- | --- |
+| Validated | The inspection handshake selected ML-KEM or one specific certificate signature was verified. Read the check and its location. |
+| Discovered | A key, signature identifier or restricted offer was observed without that stronger proof. |
+| Invalid | A supplied signature failed its matching verification check. |
+| Not observed | The checks found no recognized PQC evidence in the assessed material. |
+| Unknown | Evidence is insufficient. Check the error category and retry. |
+| Inventory only | Configuration or reachability metadata. No conclusion about TLS use. |
 
-## Features
+**Needs action is independent.** For example, a valid ML-DSA signature
+can coexist with an expired certificate. A validated check never certifies
+an entire resource, production traffic or a FIPS 140-3 module. See the
+[evidence contract](docs/evidence-model.md) and [NIST boundaries](docs/nist-alignment.md).
 
-- Discovers TLS Secrets, Ingresses, and ClusterIP Services. Optional EndpointSlice TCP checks are inventory-only and disabled by default because they can create substantial traffic in large clusters.
-- Makes real TLS handshakes and reports TLS version, cipher suite, certificate information, expiry, and hybrid KEX support.
-- Inventories certificate public-key and signature algorithms independently, including signature OIDs, issuer, subject, and validity for TLS Secrets and live TLS endpoints.
-- Tests `X25519MLKEM768` support with Go's TLS implementation.
-- Distinguishes `Hybrid-Ready` from `Hybrid-Required` by testing classical-only fallback.
-- Provides a local dashboard, JSON report API, health endpoint, and Prometheus metrics.
-- Runs as a non-root container with read-only RBAC and no required external egress.
+## Scope
 
-## Quick start with Helm
+- Services with likely TLS TCP ports and concrete Ingress hostnames receive
+  active handshakes. Names, appProtocol, ports 443, 8443, 9443 and 10443 or
+  the annotation `security.kubepqc.io/tls-ports: "8444,10443"` select Service
+  ports. Service DNS uses the configurable cluster domain. Headless, external
+  and skipped Services are listed as inventory. Ingress hostnames can resolve
+  outside the cluster. Review DNS and egress before enabling broad discovery.
+- TLS Secrets and live peers share the [certificate verifier](docs/slh-dsa-interoperability.md).
+  The public key, issuer signature, path trust and key exchange are separate.
+  The scanner never stores raw certificates, key bytes or Secret data.
+- Gateway API v1 TLS/HTTPS listeners, cert-manager Certificates and Linkerd
+  enrollment are configuration evidence. Optional EndpointSlice TCP checks
+  report open advertised ports. No node mounts, Pod exec or packet capture.
+- One active sample does not cover every load-balanced backend. This is a
+  TLS/PKI scanner. Cryptography inside arbitrary application code, images,
+  databases and node filesystems remains outside its visibility.
 
-KubePQC is installed as a `ClusterIP` service by default. The standard chart performs cluster-wide, read-only inventory. Review the RBAC permissions before installation.
+## Build and preview
 
-```sh
-helm upgrade --install kubepqc \
-  oci://ghcr.io/jasperjumelet/charts/kubepqc \
-  --version 0.1.1 \
-  --namespace kubepqc-system \
-  --create-namespace
-```
-
-Use the local chart during development:
-
-```sh
-helm upgrade --install kubepqc ./charts/kubepqc \
-  --namespace kubepqc-system \
-  --create-namespace \
-  --set image.repository=ghcr.io/jasperjumelet/kubepqc \
-  --set image.tag=0.1.1
-```
-
-Open the dashboard without exposing it externally:
-
-```sh
-kubectl -n kubepqc-system port-forward service/kubepqc-kubepqc 8080:8080
-```
-
-Then visit [http://localhost:8080](http://localhost:8080). The machine-readable endpoints are `/api/report`, `/metrics`, and `/healthz`.
-
-## Configuration
-
-The default values are in [charts/kubepqc/values.yaml](charts/kubepqc/values.yaml).
-
-| Value | Default | Purpose |
-| --- | --- | --- |
-| `scanner.scanInterval` | `5m` | Interval between active scans. |
-| `scanner.timeout` | `8s` | Per TLS handshake timeout. |
-| `scanner.maxConcurrency` | `8` | Maximum active network probes; discovered work is queued rather than fanned out unboundedly. |
-| `scanner.retryAttempts` | `1` | Extra attempts for timeout and temporary network failures only. |
-| `scanner.includePodEndpoints` | `false` | Opt in to inventory-only TCP checks of ready EndpointSlice addresses; this can create substantial traffic in large clusters. |
-| `scanner.trustedCABundle` | empty | Additional PEM CA roots for internal TLS. |
-| `rbac.clusterWide` | `true` | Enables cluster-wide read-only inventory. |
-| `image.repository` / `image.tag` | GHCR / chart version | Container to deploy. |
-
-For a namespace-restricted installation, set `rbac.clusterWide=false`, configure `scanner.namespace`, and provide an equivalent namespace-scoped `Role` and `RoleBinding` for the ServiceAccount.
-
-See [scanner scheduling](docs/scanner-scheduling.md) for queueing,
-cancellation, retry, error-category, and evidence-preservation semantics.
-
-### Selecting Service TLS paths
-
-KubePQC scores Service ports only when Kubernetes metadata identifies them as
-TLS (for example, a port named `https` or `tls`, `appProtocol: https`, or port
-`443`, `8443`, `9443`, or `10443`). This prevents metrics, databases, and
-other ordinary TCP ports from lowering TLS evidence coverage. Include a
-non-standard TLS listener explicitly:
-
-```yaml
-metadata:
-  annotations:
-    security.kubepqc.io/tls-ports: "8444,10443"
-```
-
-EndpointSlice open-port discovery remains inventory-only and never affects the
-readiness score.
-
-## Namespace PQC audit policies
-
-The chart installs the namespaced `PQCTransportPolicy` custom resource. Create
-one in the namespace whose discoverable TLS Ingress and Service endpoints you
-want to assess. KubePQC writes the latest result to `.status` after each
-scan; this first version is audit-only and never changes or blocks traffic.
-
-Helm installs CRDs when it performs a new chart installation. For an existing
-KubePQC release, apply the CRD from the chart before upgrading the release;
-Helm deliberately does not upgrade CRDs automatically. Review and apply it in
-your approved cluster-management workflow.
-
-```yaml
-apiVersion: security.kubepqc.io/v1alpha1
-kind: PQCTransportPolicy
-metadata:
-  name: require-hybrid-tls
-  namespace: payments
-spec:
-  requireHybridMLKEM: true
-  rejectClassicalTLS13Fallback: true
-  rejectTLS12Fallback: true
-```
-
-Check it with `kubectl --context=minikube -n payments get pqctransportpolicy require-hybrid-tls -o yaml` in a Minikube test environment. A `Compliant` status means every discovered in-scope endpoint accepted `X25519MLKEM768` and rejected both classical-only TLS 1.3 and TLS 1.2. `Unknown` means one or more in-scope endpoints could not be assessed; `NoTargets` means none were discovered. Neither is a compliant result.
-
-## Internal certificate authorities
-
-KubePQC validates certificates by default. Do not use `--insecure-skip-verify` outside short-lived diagnostics. Supply a private CA bundle through Helm instead:
-
-```yaml
-scanner:
-  trustedCABundle: |
-    -----BEGIN CERTIFICATE-----
-    ...
-    -----END CERTIFICATE-----
-```
-
-## Prometheus
-
-The dashboard exposes metrics at `/metrics`:
-
-- `kubepqc_findings_total`
-- `kubepqc_readiness_score` (emitted only when at least one live TLS path was assessed)
-- `kubepqc_readiness_eligible_paths`
-- `kubepqc_readiness_assessed_paths`
-- `kubepqc_last_scan_timestamp_seconds`
-
-## Post-quantum terminology
-
-`Hybrid-Ready` means an endpoint accepts TLS 1.3 `X25519MLKEM768` hybrid key exchange. This is useful protection against store-now-decrypt-later attacks when it is negotiated. The dashboard's Hybrid KEX readiness score covers only assessed live TLS paths; it is not a general PQC-security score. It always presents evidence coverage alongside the score and is `Not rated` when no live TLS path was assessed.
-
-Most deployed certificates are still RSA or ECDSA signed. A `Hybrid-Ready` endpoint is therefore not fully PQC-authenticated. See [ARCHITECTURE.md](ARCHITECTURE.md) for the architecture and roadmap.
-
-Certificate findings include independent `certificatePublicKey*` and
-`certificateSignature*` fields in JSON. KubePQC recognizes classical RSA and
-ECDSA and reserves explicit `unsupported` inventory status for standardized
-ML-DSA and SLH-DSA OIDs that the current Go X.509 parser cannot validate
-(or `post-quantum` when a supported parser recognizes them). For recognized
-ML-DSA-44/65/87 certificate signatures, KubePQC separately records a
-cryptographic signature-check result for every available chain certificate;
-this does not make the chain trusted or overcome Go's X.509/TLS limitation.
-Unrecognized OIDs remain `unknown`; they are never reported as either
-classical or post-quantum. See [the certificate signature inventory](docs/evidence-model.md#certificate-signature-inventory)
-for field and evidence semantics.
-
-The report exposes `schemaVersion`, `evidenceVersion`, and `nistCatalogVersion`;
-observed hybrid ML-KEM capability
-and recognized ML-DSA and SLH-DSA certificate algorithms include direct FIPS
-203, FIPS 204, and FIPS 205 mappings in their inventory metadata. The current
-scope is Kubernetes TLS/PKI discovery, not a complete enterprise cryptographic
-inventory. The staged platform plan is in [ROADMAP.md](ROADMAP.md).
-
-See [docs/evidence-model.md](docs/evidence-model.md) for the exact edge,
-certificate-trust, cert-manager, and Linkerd-enrollment evidence semantics.
-See [ROADMAP.md](ROADMAP.md) for the current delivery plan and explicit
-non-goals.
-
-## Local development
-
-Requirements: Go 1.24+, Docker, Helm, and a Kubernetes cluster for integration testing.
+Use Go 1.26+ (1.27 for native ML-DSA TLS and standalone ML-KEM-1024),
+Node.js 22 and npm. No JavaScript runtime or CDN is needed in the image.
 
 ```sh
-go test ./...
+npm --prefix web ci --ignore-scripts
+npm --prefix web test
+npm --prefix web run build
 go vet ./...
-helm lint charts/kubepqc
-docker build -t kubepqc:dev .
-go run ./cmd/kubepqc --endpoint example.com:443 --output text
+go test ./...
+go build -o bin/kubepqc ./cmd/kubepqc
 ```
 
-Minikube integration testing is intentionally restricted to the `minikube` context. See [AGENTS.md](AGENTS.md).
+For a local [synthetic preview](web/README.md), run `npm --prefix web run preview`
+and visit [127.0.0.1:4187](http://127.0.0.1:4187). The sample data never ships
+in the scanner. To inspect an authorized local TLS service without accessing
+Kubernetes, use `bin/kubepqc --serve --endpoint localhost:8443`. The console
+binds to [127.0.0.1:8080](http://127.0.0.1:8080). Supply `--ca-file` for
+a private root. Do not pass passwords, raw IP addresses or URL paths.
+Without `--serve`, output is JSON or `--output text`. A partial Kubernetes
+scan still prints its report and exits nonzero. A negative finding alone does
+not cause a nonzero exit.
 
-### Integration fixtures
+## Helm and PostgreSQL
 
-All local Kubernetes validation assets live in
-[test/integration/minikube](test/integration/minikube): the scanner dashboard,
-TLS demo workloads, test RBAC, and the Minikube-only validation script. They
-are not installed by Helm and must never be used as production manifests.
+Start with the [local Helm chart](charts/kubepqc/README.md). Build the image
+from this checkout with `docker build -t kubepqc:local-0.2.0-dev .` and load it into the
+approved Minikube profile. The chart defaults to its release namespace,
+read-only discovery, a private ClusterIP, inbound NetworkPolicy and
+in-memory storage. NetworkPolicy requires support from your CNI. **There is
+no built-in authentication.** Use port-forwarding or an authenticated reverse
+proxy. A filter is never an authorization boundary.
 
-```sh
-bash test/integration/minikube/validate.sh
-```
+For cluster-wide discovery with a persistent history, use
+[examples/cluster-history.yaml](examples/cluster-history.yaml) with the local
+chart. Create its referenced Secret through your secret manager first.
+This local example explicitly trusts the mounted Minikube CA on all TLS probes.
+The default chart uses system roots. Restart after a CA rotation.
+The chart disables Secret inventory by default. Live TLS probes remain available.
+To include certificates from selected namespaces only, set
+`scanner.includeSecrets=true` and `scanner.secretNamespaces=[payments,edge]`
+in the cluster-wide profile. Kubernetes allows reading **all Secrets** in
+each selected namespace, even with a TLS-only selector. See the
+[chart permissions](charts/kubepqc/README.md#rbac) before enabling it.
 
-The script refuses to run unless the active context is exactly `minikube` and
-checks that condition before every Kubernetes call.
+The bundled PostgreSQL 17 StatefulSet uses a PVC and a restricted login.
+It is intended for isolated installations. Use a managed database with
+verified TLS for production. See [storage, retention and recovery](docs/storage.md).
+History is opt-in. The default retention when enabled is 100 snapshots.
 
-## Release process
+## Operations
 
-Publish a multi-architecture image, sign it, package the chart, and publish the chart as an OCI artifact:
+| Route | Purpose |
+| --- | --- |
+| `GET /healthz` | Process liveness, independent of scan duration |
+| `GET /readyz` | First scan completed and configured database reachable |
+| `GET /api/report` | Latest snapshot, 503 before the first result |
+| `GET /api/history`, `GET /api/history/{id}` | Recent snapshots and individual historical reports in this scope |
+| `GET /metrics` | Readiness, coverage, errors and persistence health |
 
-```sh
-docker buildx build --platform linux/amd64,linux/arm64 \
-  -t ghcr.io/jasperjumelet/kubepqc:0.1.1 --push .
-cosign sign --yes ghcr.io/jasperjumelet/kubepqc:0.1.1
-make package
-helm push dist/kubepqc-0.1.1.tgz oci://ghcr.io/jasperjumelet/charts
-```
+The optional namespaced `PQCTransportPolicy` CRD only publishes audit status
+with `rbac.updatePolicyStatus=true` or `--update-policy-status`. No traffic is
+blocked. Missing observations cannot produce a compliant verdict. Review
+[RBAC](charts/kubepqc/README.md), [scheduling](docs/scanner-scheduling.md),
+[architecture](ARCHITECTURE.md), [review](docs/review.md) and
+[roadmap](ROADMAP.md) before rollout.
 
-Before a production release, run the complete CI suite, scan dependencies and images, generate an SBOM, and review the rendered Helm manifests.
+For integration, follow the [Minikube-only instructions](test/integration/minikube/README.md)
+and [repository rules](AGENTS.md). `docker build --target demo -t kubepqc:hybrid-demo .`
+builds the separate TLS fixture. The default runtime contains only the scanner.
 
-For the public GHCR OCI chart workflow, package visibility setup, versioning,
-and Artifact Hub discovery, see [docs/publishing-helm-chart.md](docs/publishing-helm-chart.md).
-
-## Contributing
-
-Contributions are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md): it
-explains the local checks, Minikube-only integration boundary, pull-request
-expectations, evidence-model requirements, and the project's data-handling
-rules. Please report vulnerabilities privately under [SECURITY.md](SECURITY.md)
-rather than in a public issue.
-
-New contributors can also use the [contributor guide](docs/CONTRIBUTOR-GUIDE.md)
-for a repository map, project guardrails, and a set of bounded first tasks.
-
-## Security
-
-Please report vulnerabilities privately through GitHub Security Advisories for this repository. Do not include private keys, kubeconfigs, or customer endpoint details in public issues.
+KubePQC uses [Apache 2.0](LICENSE). See [contributing](CONTRIBUTING.md),
+[security reporting](SECURITY.md) and [release documentation](docs/publishing-helm-chart.md).

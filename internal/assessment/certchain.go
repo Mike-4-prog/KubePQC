@@ -3,7 +3,7 @@ package assessment
 import "github.com/jasperjumelet/kubepqc/internal/certinventory"
 
 // CertificateChainPosture describes the observed signature composition of a
-// complete authentication path. It is not a trust decision and does not claim
+// certificate sequence. It is not a trust decision and does not claim
 // implementation or module validation.
 type CertificateChainPosture string
 
@@ -56,7 +56,8 @@ type CertificateChainInput struct {
 
 // AssessCertificateChain classifies only recognized ML-DSA and SLH-DSA
 // signatures as PQC. Any unknown/unsupported-by-inventory signature prevents
-// a full-PQC result. An incomplete chain is never fully PQC-signed.
+// a full-PQC result. A complete path also needs evidence for the signatures,
+// from either the path verifier or the per-certificate cryptographic checks.
 func AssessCertificateChain(input CertificateChainInput) CertificateChainAssessment {
 	result := CertificateChainAssessment{
 		Complete:             input.Complete,
@@ -73,18 +74,20 @@ func AssessCertificateChain(input CertificateChainInput) CertificateChainAssessm
 	}
 
 	pqc, classical := 0, 0
+	verified := true
 	for _, certificate := range input.Certificates {
 		switch certificate.Signature.Status {
-		case certinventory.PostQuantum:
-			pqc++
-		case certinventory.Unsupported:
-			if certificate.Signature.Recognition == certinventory.Recognized &&
-				(certificate.Signature.Family == "ml-dsa" || certificate.Signature.Family == "slh-dsa") {
-				pqc++
-			} else {
+		case certinventory.PostQuantum, certinventory.Unsupported:
+			if certificate.Signature.Recognition != certinventory.Recognized ||
+				(certificate.Signature.Family != "ml-dsa" && certificate.Signature.Family != "slh-dsa") {
 				result.Posture = CertificateChainUnknown
 				return result
 			}
+			status := certificate.SignatureVerification.Status
+			if status == certinventory.VerificationInvalid || (status != certinventory.VerificationVerified && input.TrustValidation != TrustValidated) {
+				verified = false
+			}
+			pqc++
 		case certinventory.Classical:
 			classical++
 		default:
@@ -98,7 +101,7 @@ func AssessCertificateChain(input CertificateChainInput) CertificateChainAssessm
 		result.Posture = CertificateChainMixed
 	case classical > 0:
 		result.Posture = CertificateChainClassical
-	case !input.Complete || !input.TrustAnchor.Configured:
+	case !input.Complete || !input.TrustAnchor.Configured || !verified:
 		result.Posture = CertificateChainUnknown
 	default:
 		result.Posture = CertificateChainFullyPQC

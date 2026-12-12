@@ -1,132 +1,72 @@
-# Roadmap
+# KubePQC roadmap
 
-KubePQC is evolving from an in-cluster TLS scanner into a **NIST-aligned
-Enterprise Post-Quantum Cryptography Discovery, Assessment and Readiness
-Platform**. The path is incremental: each module must share an evidence model,
-avoid exporting sensitive material, and state what was observed, inferred, and
-unknown. A roadmap item is not a claim that a compliance program, FIPS module
-validation, or a full enterprise platform already exists.
+The first stable release should let a platform engineer find a TLS owner’s
+workload, explain the evidence to that team and verify the outcome after a
+rollout. Expanding into host, cloud and identity scanners first would add new
+privileges and ambiguous findings before the Kubernetes workflow is reliable.
 
-## Current baseline
+## What exists in 0.2.0-dev
 
-- Kubernetes TLS Secrets, Ingresses, Services, EndpointSlices, cert-manager
-  resources, and Linkerd enrollment are inventoried locally.
-- Eligible TLS endpoints are actively probed for normal TLS details, forced
-  `X25519MLKEM768` capability, classical TLS 1.3 fallback, and TLS 1.2
-  fallback. Forced-hybrid success is capability evidence only.
-- Certificate public-key and signature algorithms are recorded independently.
-  Recognized ML-DSA and SLH-DSA OIDs carry FIPS 204 and FIPS 205 mappings.
-- The report carries schema, evidence, and NIST catalog versions. It emits an
-  initial normalized, non-secret evidence record with distinct configured,
-  advertised, negotiated, inventory-only, and unknown states. It does not yet
-  provide a complete shared enterprise asset model, a general risk score, CBOM
-  export, history, or FIPS 140-3 module-validation evidence.
+- Periodic, paged Kubernetes discovery, bounded TLS probes, separate evidence
+  for the selected group and restricted capability, and explicit coverage gaps.
+- ML-KEM key inventory and hybrid TLS observations. ML-DSA and SLH-DSA
+  public-key and signature inventory with per-signature checks where possible.
+- A React console with per-namespace findings, follow-up actions, raw evidence,
+  scoped scores, JSON and optional PostgreSQL snapshots.
+- A namespace-scoped chart by default. Cluster-wide discovery can be combined
+  with TLS Secret inventory in a named subset of namespaces. Secret access,
+  TCP endpoint inventory, policy status writes and durable storage are opt-in.
 
-See [NIST alignment](docs/nist-alignment.md) for the assessment boundaries.
+The [Minikube verification](docs/review.md#minikube-findings) covers a local
+installation, upgrades, isolated history and restarts. A production release
+still requires the checks below.
 
-## Foundations before broader discovery
+## P0 — release gates
 
-1. **Shared inventory contract** — complete the initial versioned asset,
-   evidence, finding, ownership, lifecycle, and migration-state schemas.
-   Preserve the existing distinction between configured, advertised,
-   negotiated, inventory-only, and unknown evidence. Add JSON and
-   CycloneDX/CBOM export contracts with fixtures.
-2. **Assessment engine** — extend the extracted pure hybrid-KEX assessment
-   into a policy-versioned engine that maps raw
-   algorithm evidence to NIST references, distinguishes asymmetric/symmetric,
-   classical/hybrid/PQC use, exposes explainable risk inputs, and never turns
-   algorithm recognition into FIPS validation.
-3. **Standards governance** — maintain the reviewed, versioned NIST catalog;
-   document source, effective date, compatibility, and migration impact for
-   every update. Add controlled validation-evidence ingestion that defaults to
-   `unknown` absent an authoritative record.
-4. **Module architecture** — split discovery adapters, normalizers, evidence
-   storage, assessment, reporting, and integrations behind stable interfaces.
-   No discovery module may need access to another module's raw credentials or
-   sensitive source material.
-5. **Platform reliability** — complete informer-driven reconciliation, bounded
-   cancellable probes, rate limits, retry/error classification, durable report
-   history, authentication/authorization, retention controls, and audited
-   least-privilege access.
+| Order | Work | Evidence required to close |
+| --- | --- | --- |
+| 1 | Prove clean install, upgrade and rollback | Automate the local Minikube checks for both chart profiles in CI. Rehearse a backup restore and a rollback to the previous chart using the migration notes. Verify retention across scope changes and obsolete scope cleanup. |
+| 2 | Protect report access | Exercise port-forward and authenticated proxy access. Deny anonymous reports, history, exports and metrics from another Pod. Verify CNI enforcement and document a separate installation per trust boundary. |
+| 3 | Constrain discovery | Test an egress policy with an explicit destination scope for Ingress DNS and managed EndpointSlices. Verify private metadata, unauthorized external names and untrusted slice addresses cannot be reached. Minimize Secret permissions per tenant. |
+| 4 | Bound resource use | Measure CPU, peak RSS, request volume, API throttling, scan duration and report size at 100, 1,000 and 10,000 paths with slow and failed targets. Enforce task, response and storage budgets and surface any truncation. |
+| 5 | Verify the supply chain | Test the exact linux/amd64 and linux/arm64 images. Publish checksums, image SBOM, dependency reports, signed images, immutable chart references and restore instructions. |
 
-No new discovery protocol or enterprise adapter should be added before the
-shared contract and report compatibility fixtures are complete. EndpointSlice
-TCP inventory remains opt-in because it is not TLS assessment evidence and can
-create substantial traffic in large clusters.
+Any gap in those gates blocks a production-ready claim. In particular,
+count-based history retention alone cannot bound database disk usage.
 
-## Incremental delivery phases
+## P1 — make a second scan useful
 
-### Phase 1 — Expand transport and PKI assessment
+1. **Regression view.** Match by cluster scope, API identity, port and SNI.
+   Compare two stored snapshots. Show newly expired signatures, lost hybrid
+   negotiation, new fallback and resolved issues. Never label a missing or
+   inaccessible namespace as fixed. Test delete/recreate and scope changes.
+2. **Trace the serving path.** Relate Ingress/Gateway listeners to Secrets,
+   issuers and backend Services. Show intended and actually served certificate
+   fingerprints separately. Require explicit ReferenceGrant checks before
+   following any cross-namespace reference. Add fixtures for rotation, mixed
+   chains, SNI, passthrough and missing intermediates.
+3. **Per-backend confidence.** Distinguish a sampled Service from every ready
+   replica. Provide bounded opt-in per-address TLS checks, explicit DNS/SNI
+   assumptions and conflicting-result reporting. Test a rolling deployment
+   with one classical and one hybrid replica.
+4. **Action ownership.** Accept explicitly supplied ownership labels and
+   maintenance deadlines. Attach evidence, due date and acceptance tests to
+   each action. Preserve unknown owners and avoid inferring business risk.
 
-- Complete TLS chain assessment, multiple-address discovery, and explicit
-  configured/advertised/negotiated evidence fields.
-- Add safe, independently testable adapters for SSH, QUIC/HTTP/3, DTLS, and
-  selected mail/directory TLS protocols.
-- Add ML-KEM, ML-DSA, SLH-DSA, hybrid, classical, and downgrade/fallback
-  assessment mappings without claiming PQC authentication from KEX alone.
+## P2 — only after the release gates
 
-### Phase 2 — Kubernetes-native cryptographic inventory
+- Add per-source budgets, jitter, staleness alerts and incremental watches only
+  when measurements justify the additional RBAC and reconciliation complexity.
+- Add a versioned CycloneDX cryptography inventory and a redaction profile.
+  Validate round trips against fixtures before offering integrations.
+- Consider a separately authorized module-validation evidence source with
+  provider, version, operating environment, validation identifier, provenance
+  and expiry. Until then every module-validation state stays unknown.
 
-- Add Gateway API, ingress-controller, service-mesh, cert-manager, API-server,
-  kubelet, etcd, and node PKI adapters, each with narrowly scoped RBAC and
-  evidence semantics.
-- Keep workload enrollment/configuration separate from observed mTLS
-  negotiation. Do not add node or control-plane access without a documented
-  threat model and explicit operator authorization.
+## Deferred
 
-### Phase 3 — Host, application, and dependency discovery
-
-- Introduce opt-in host collectors for certificate stores, SSH keys, Java
-  keystores, providers, and configuration metadata.
-- Add source, package, and dependency analyzers that record only necessary
-  cryptographic evidence and component identities; do not export source code
-  or secrets by default.
-
-### Phase 4 — Enterprise infrastructure and identity
-
-- Add consented adapters for databases, storage, cloud KMS/HSM services, Vault,
-  network appliances/VPNs, and identity protocols (JWT, OAuth/OIDC, SAML, and
-  Kerberos).
-- Use provider-scoped read-only identities and module-specific retention and
-  redaction rules.
-
-### Phase 5 — Software supply chain
-
-- Add container/artifact signing, Sigstore/Cosign, SBOM, CI/CD, and Git-signing
-  evidence adapters.
-- Produce deterministic CBOM exports linked to component and evidence IDs,
-  rather than treating an SBOM alone as proof of cryptographic use.
-
-### Phase 6 — Continuous assessment and readiness management
-
-- Add centralized, access-controlled inventory history, change detection,
-  scheduled/on-demand scans, regression alerts, migration workflows, and
-  NIST-aligned reports.
-- Track adoption and migration progress from recorded evidence and explicitly
-  supplied business criticality. Publish score policy versions and coverage.
-
-## Before the first public stable release
-
-1. Finish the shared inventory and assessment foundations above for the
-   community TLS scope, with compatibility tests and sample reports.
-2. Verify least-privilege rendered RBAC, resource limits, malformed-input
-   handling, dashboard/report authorization, and no-telemetry-by-default.
-3. Add unit coverage for discovery, policies, cancellation, trust, standards
-   mappings, assessment rules, and export contracts. Keep cluster tests in the
-   explicit Minikube-only integration suite.
-4. Publish multi-architecture images, SBOMs, signatures, provenance,
-   dependency/image-vulnerability scans, support policy, and clean Minikube
-   install/upgrade evidence.
-
-## Explicit non-goals for the community scanner
-
-- Exporting private keys, Secret values, raw traffic, certificate DER/PEM,
-  kubeconfigs, bearer tokens, source code, or endpoint inventory to an
-  external service by default.
-- Treating a NIST-standardized algorithm as an implementation validation or a
-  FIPS 140-3 module-validation result.
-- Treating forced-hybrid evidence as proof that ordinary traffic negotiated
-  hybrid KEX, or treating a PQC OID as proof of trusted PQC authentication.
-- Guessing business criticality, asset ownership, or compliance status from
-  technical metadata alone.
-- Presenting a scanner finding as a security certification.
+Separate proposals are required for host access, control-plane or node PKI,
+application dependency inspection, SSH, QUIC, service mesh traffic, KMS,
+identity, signing pipelines and admission enforcement. Each proposal must name
+an operator problem, the evidence available, permissions, data retained and a
+negative test. No composite “quantum-safe percentage” is planned.

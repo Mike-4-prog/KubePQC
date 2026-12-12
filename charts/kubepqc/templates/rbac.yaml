@@ -6,90 +6,69 @@ metadata:
   labels:
     {{- include "kubepqc.labels" . | nindent 4 }}
 automountServiceAccountToken: true
----
 {{- end }}
-{{- if and .Values.rbac.create (not .Values.rbac.clusterWide) }}
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: {{ include "kubepqc.fullname" . }}
-  labels:
-    {{- include "kubepqc.labels" . | nindent 4 }}
-rules:
-  # Namespace-scoped discovery and audit-policy status updates only.
-  - apiGroups: [""]
-    resources: ["pods", "secrets", "services"]
-    verbs: ["get", "list", "watch"]
-  - apiGroups: ["networking.k8s.io"]
-    resources: ["ingresses"]
-    verbs: ["get", "list", "watch"]
-  - apiGroups: ["discovery.k8s.io"]
-    resources: ["endpointslices"]
-    verbs: ["get", "list", "watch"]
-  - apiGroups: ["cert-manager.io"]
-    resources: ["certificates"]
-    verbs: ["get", "list", "watch"]
-  - apiGroups: ["security.kubepqc.io"]
-    resources: ["pqctransportpolicies"]
-    verbs: ["get", "list", "watch"]
-  - apiGroups: ["security.kubepqc.io"]
-    resources: ["pqctransportpolicies/status"]
-    verbs: ["get", "update", "patch"]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: {{ include "kubepqc.fullname" . }}
-  labels:
-    {{- include "kubepqc.labels" . | nindent 4 }}
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: {{ include "kubepqc.fullname" . }}
-subjects:
-  - kind: ServiceAccount
-    name: {{ include "kubepqc.serviceAccountName" . }}
-    namespace: {{ .Release.Namespace }}
+{{- if .Values.rbac.create }}
+{{- $namespace := include "kubepqc.namespace" . }}
+{{- $kind := ternary "Role" "ClusterRole" (ne $namespace "") }}
+{{- $name := include "kubepqc.fullname" . }}
+{{- if ne $namespace .Release.Namespace }}
+{{- $name = printf "%s-%s" ($name | trunc 54 | trimSuffix "-") (.Release.Namespace | sha256sum | trunc 8) }}
 {{- end }}
-{{- if and .Values.rbac.create .Values.rbac.clusterWide }}
+---
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
+kind: {{ $kind }}
 metadata:
-  name: {{ include "kubepqc.fullname" . }}
+  name: {{ $name }}
+  {{- with $namespace }}
+  namespace: {{ . | quote }}
+  {{- end }}
   labels:
     {{- include "kubepqc.labels" . | nindent 4 }}
 rules:
   - apiGroups: [""]
-    resources: ["pods", "secrets", "services"]
-    verbs: ["get", "list", "watch"]
+    resources: ["pods", "services"]
+    verbs: ["list"]
+  {{- if and .Values.scanner.includeSecrets (empty .Values.scanner.secretNamespaces) }}
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["list"]
+  {{- end }}
   - apiGroups: ["networking.k8s.io"]
     resources: ["ingresses"]
-    verbs: ["get", "list", "watch"]
+    verbs: ["list"]
+  - apiGroups: ["gateway.networking.k8s.io"]
+    resources: ["gateways"]
+    verbs: ["list"]
+  {{- if .Values.scanner.includePodEndpoints }}
   - apiGroups: ["discovery.k8s.io"]
     resources: ["endpointslices"]
-    verbs: ["get", "list", "watch"]
+    verbs: ["list"]
+  {{- end }}
   - apiGroups: ["cert-manager.io"]
     resources: ["certificates"]
-    verbs: ["get", "list", "watch"]
-  # Reads namespaced PQC audit policies and writes their observed compliance status.
+    verbs: ["list"]
+  {{- if .Values.rbac.updatePolicyStatus }}
   - apiGroups: ["security.kubepqc.io"]
     resources: ["pqctransportpolicies"]
-    verbs: ["get", "list", "watch"]
+    verbs: ["list"]
   - apiGroups: ["security.kubepqc.io"]
     resources: ["pqctransportpolicies/status"]
-    verbs: ["get", "update", "patch"]
+    verbs: ["update"]
+  {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
+kind: {{ $kind }}Binding
 metadata:
-  name: {{ include "kubepqc.fullname" . }}
+  name: {{ $name }}
+  {{- with $namespace }}
+  namespace: {{ . | quote }}
+  {{- end }}
   labels:
     {{- include "kubepqc.labels" . | nindent 4 }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: {{ include "kubepqc.fullname" . }}
+  kind: {{ $kind }}
+  name: {{ $name }}
 subjects:
   - kind: ServiceAccount
     name: {{ include "kubepqc.serviceAccountName" . }}

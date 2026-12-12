@@ -1,0 +1,34 @@
+body:has(dialog[open]) { overflow: hidden }
+dialog {
+  margin: 0 0 0 auto; padding: 0; border: 0;
+  height: 100dvh; max-height: 100dvh; width: min(100vw, 504px); max-width: 100vw;
+  background: var(--panel); color: var(--text); overflow-wrap: anywhere;
+}
+dialog::backdrop { background: #10131b66 }
+article { min-height: 100%; padding: 0 28px 32px }
+article .section-title {
+  position: sticky; top: 0; z-index: 1;
+  background: var(--panel); border-bottom: 1px solid var(--line);
+  padding: 16px 0; margin-bottom: 16px; justify-content: space-between;
+}
+article .section-title h2 { font-size: 20px; line-height: 28px }
+article .section-title .icon-btn { width: 32px; height: 32px }
+article h3 { margin: 24px 0 8px; font-size: 15px; font-weight: 550 }
+article h4 { font-size: 13px; font-weight: 500; margin: 16px 0 4px }
+article p, article li { font-size: 14px; line-height: 22px; color: var(--secondary); margin-bottom: 8px }
+article .issue { color: var(--action) }
+article ol { padding-left: 20px; margin: 0 }
+article li::marker { color: var(--muted) }
+article dl { margin: 8px 0 16px }
+article dl > div { display: grid; grid-template-columns: 2fr 3fr; gap: 12px; font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--line) }
+article dt { color: var(--muted) }
+article dd { margin: 0; text-align: right }
+article details { margin-top: 16px }
+article summary { font-size: 13px; font-weight: 500; color: var(--blue); cursor: pointer }
+.check { margin: 8px 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px }
+.check > div { display: flex; gap: 8px; justify-content: space-between; align-items: center }
+.check strong { font-weight: 550 }
+.check p { margin: 4px 0 }
+@media (max-width: 480px) {
+  article { padding: 0 16px 24px }
+}

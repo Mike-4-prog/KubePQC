@@ -1,0 +1,126 @@
+{{- if and .Values.history.enabled (not .Values.history.external) }}
+{{- $name := include "kubepqc.postgresName" . }}
+{{- $pg := .Values.history.postgres }}
+{{- $secret := required "history.existingSecret is required for persistent history" .Values.history.existingSecret }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "kubepqc.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- include "kubepqc.postgresSelector" . | nindent 4 }}
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "kubepqc.labels" . | nindent 4 }}
+data:
+  # Executed by the official PostgreSQL entrypoint on an empty PVC only.
+  # psql's quoted variable syntax treats the password as a SQL literal.
+  init.sql: |
+    \getenv app_password KUBEPQC_POSTGRES_PASSWORD
+    CREATE ROLE kubepqc LOGIN PASSWORD :'app_password';
+    GRANT CONNECT ON DATABASE kubepqc TO kubepqc;
+    GRANT USAGE, CREATE ON SCHEMA public TO kubepqc;
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "kubepqc.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "kubepqc.postgresSelector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kubepqc.postgresSelector" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile: {type: RuntimeDefault}
+      {{- with .Values.image.pullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: postgres
+          image: {{ $pg.image | quote }}
+          imagePullPolicy: IfNotPresent
+          args: ["postgres", "-c", "log_min_error_statement=panic", "-c", "log_parameter_max_length_on_error=0"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          env:
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+            - name: POSTGRES_DB
+              value: kubepqc
+            - name: POSTGRES_HOST_AUTH_METHOD
+              value: scram-sha-256
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: {{ $secret | quote }}, key: postgres-password}
+            - name: KUBEPQC_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: {{ $secret | quote }}, key: password}
+          ports:
+            - name: postgres
+              containerPort: 5432
+          startupProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "kubepqc", "-d", "kubepqc"]
+            periodSeconds: 5
+            failureThreshold: 60
+            timeoutSeconds: 4
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "kubepqc", "-d", "kubepqc"]
+            timeoutSeconds: 4
+          resources:
+            {{- toYaml $pg.resources | nindent 12 }}
+          volumeMounts:
+            - {name: data, mountPath: /var/lib/postgresql/data}
+            - {name: socket, mountPath: /var/run/postgresql}
+            - {name: tmp, mountPath: /tmp}
+            - {name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true}
+      volumes:
+        - name: init
+          configMap:
+            name: {{ $name }}
+        - name: socket
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- with $pg.storageClass }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $pg.size | quote }}
+{{- end }}

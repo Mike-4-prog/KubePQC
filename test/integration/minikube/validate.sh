@@ -1,15 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-fixture_dir="${root_dir}/test/integration/minikube/fixtures"
-fixture_generator="${root_dir}/test/integration/minikube/certfixtures"
+cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
+fixture_generator=./test/integration/minikube/certfixtures
 temporary_dir="$(mktemp -d)"
-
-cleanup() {
-  rm -rf "${temporary_dir}"
-}
-trap cleanup EXIT
+namespace="kubepqc-test-${RANDOM}-${RANDOM}"
+created=false
 
 require_minikube_context() {
   if [[ "$(kubectl config current-context)" != "minikube" ]]; then
@@ -23,26 +19,33 @@ kubectl_minikube() {
   kubectl --context=minikube "$@"
 }
 
-kubectl_minikube get --raw=/readyz >/dev/null
-kubectl_minikube apply -f "${fixture_dir}/rbac.yaml"
-kubectl_minikube apply -f "${fixture_dir}/scanner-dashboard.yaml"
+cleanup() {
+  rm -rf -- "${temporary_dir}"
+  if [[ "${created}" == true ]]; then
+    echo "Cleaning up fixture namespace ${namespace}"
+    kubectl_minikube delete namespace "${namespace}" --wait=false >/dev/null
+  fi
+}
+trap cleanup EXIT
 
+require_minikube_context
 go run "${fixture_generator}" --output-dir "${temporary_dir}"
-for fixture in classical-chain pqc-incomplete mixed-chain; do
-  kubectl_minikube -n kubepqc-system create secret generic "kubepqc-${fixture}" \
-    --from-file=tls.crt="${temporary_dir}/${fixture}.crt" \
-    --from-file=tls.key="${temporary_dir}/${fixture}.key" \
-    --dry-run=client -o yaml |
-    awk '/^metadata:/ { print "type: kubernetes.io/tls" } { print }' |
-    kubectl_minikube apply -f - >/dev/null
+# Build before the context check so it immediately precedes the scanner run.
+go build -o "${temporary_dir}/kubepqc.exe" ./cmd/kubepqc
+
+kubectl_minikube get --raw=/readyz >/dev/null
+kubectl_minikube create namespace "${namespace}"
+created=true
+for cert in "${temporary_dir}"/*.crt; do
+  fixture="$(basename "${cert}" .crt)"
+  # Kubernetes requires both TLS data fields. This sentinel is not a key.
+  kubectl_minikube -n "${namespace}" create secret generic "${fixture}" \
+    --type=kubernetes.io/tls --from-file=tls.crt="${cert}" \
+    --from-literal=tls.key=fixture-key-marker >/dev/null
 done
 
 require_minikube_context
-go run "${root_dir}/cmd/kubepqc" --discover --namespace kubepqc-system --output json >"${temporary_dir}/report.json"
-jq -e '
-  ([.findings[] | select(.target == "secret/kubepqc-system/kubepqc-classical-chain") | .certificateChainAssessment.posture] == ["classical"]) and
-  ([.findings[] | select(.target == "secret/kubepqc-system/kubepqc-pqc-incomplete") | .certificateChainAssessment.posture] == ["unknown-or-not-assessed"]) and
-  ([.findings[] | select(.target == "secret/kubepqc-system/kubepqc-mixed-chain") | .certificateChainAssessment.posture] == ["hybrid-or-mixed"])' \
-  "${temporary_dir}/report.json" >/dev/null
-
-echo "Minikube scanner and certificate-chain inventory fixtures validated."
+"${temporary_dir}/kubepqc.exe" --context=minikube --discover --namespace "${namespace}" \
+  --include-secrets=true --output json >"${temporary_dir}/report.json"
+go run "${fixture_generator}" --namespace "${namespace}" --verify-report "${temporary_dir}/report.json"
+echo "Minikube certificate inventory verified for all seven fixtures."

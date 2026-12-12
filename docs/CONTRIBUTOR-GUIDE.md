@@ -14,7 +14,7 @@ and the boundaries that keep the project trustworthy.
 3. Run the unit checks locally:
 
    ```sh
-   go test ./...
+   make test
    go vet ./...
    helm lint charts/kubepqc
    helm template kubepqc charts/kubepqc >/dev/null
@@ -29,6 +29,9 @@ optional and is restricted to the `minikube` context; follow
 | Area | Responsibility |
 | --- | --- |
 | `cmd/kubepqc` | CLI entry point, current scan orchestration, dashboard, and report types. |
+| `web/` | Browser-only React console, build script, synthetic preview and UI tests. |
+| `internal/history` | Optional PostgreSQL archive with retention and scope checks. |
+| `internal/certinventory` | Bounded certificate decoding and separate signature verification. |
 | `internal/tlsprobe` | Isolated TLS handshake capability probes. |
 | `charts/kubepqc` | Helm installation, security context, RBAC, CRD, and configuration. |
 | `docs` | Evidence semantics, architecture decisions, publishing, and contributor guidance. |
@@ -50,12 +53,10 @@ optional and is restricted to the `minikube` context; follow
 
 The best first changes are bounded and independently testable:
 
-1. **Finish namespace-restricted Helm RBAC.** When
-   `rbac.clusterWide=false`, render a namespaced `Role` and `RoleBinding`,
-   require or default a scan namespace, and add rendered-chart tests. Do not
-   grant cluster-wide resources in this mode.
+1. **Test scoped installation and upgrade.** Check release and separate scan
+   namespaces, optional Secrets and a retained PostgreSQL volume in Minikube.
 2. **Extract discovery adapters.** Move one discovery concern at a time from
-   `cmd/kubepqc/main.go` into an `internal` package with fake-client unit
+   `cmd/kubepqc/discovery.go` into an `internal` package with fake-client unit
    tests. Preserve output and evidence wording before making behavioural
    changes.
 3. **Add test fixtures.** Cover timeout/error classification, certificate
