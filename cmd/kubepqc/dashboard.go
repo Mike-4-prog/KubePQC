@@ -63,6 +63,15 @@ func (d *dashboard) publish(ctx context.Context, r report) {
 // Keep existing history keys for scans with unrestricted Secret access.
 // Narrower scopes get bounded keys that cannot be Kubernetes namespaces.
 func (cfg dashboardConfig) historyNamespace() string {
+	// A file-only dashboard must never inherit Kubernetes discovery history.
+	if cfg.MeshEvidence != "" {
+		scope := fmt.Sprintf("%t\x00%s\x00%s", cfg.Discover, cfg.discoveryScope(), cfg.MeshEvidence)
+		return fmt.Sprintf("mesh=%x", sha256.Sum256([]byte(scope)))
+	}
+	return cfg.discoveryScope()
+}
+
+func (cfg dashboardConfig) discoveryScope() string {
 	if !cfg.Scan.IncludeSecrets {
 		return "no-secrets=" + cfg.Namespace
 	}

@@ -19,6 +19,11 @@ post-quantum authentication.
 
 ## Local installation
 
+Follow the [operator guide](../../docs/operator-guide.md) for a complete
+Minikube walkthrough, [all values](../../docs/operator-guide.md#helm-values),
+diagnostics and upgrade instructions. Try the [optional lab](../../docs/tutorial.md)
+to compare findings before and after remediation.
+
 Use the local chart with an image built from this checkout and loaded into
 Minikube as `kubepqc:local-0.2.0-dev`. Older published images lack the new scanner flags,
 history API and readiness probe. This chart defaults to **one namespace**.
@@ -30,9 +35,10 @@ context is exactly `minikube`. Commands below run from the repository root.
 
 ```sh
 test "$(kubectl config current-context)" = minikube || exit 1
-helm --kube-context minikube upgrade --install kubepqc ./charts/kubepqc \
+helm --kube-context minikube install kubepqc ./charts/kubepqc \
   --namespace kubepqc-system --create-namespace \
-  --set image.repository=kubepqc,image.tag=local-0.2.0-dev,image.pullPolicy=Never
+  --set image.repository=kubepqc,image.tag=local-0.2.0-dev,image.pullPolicy=Never \
+  --skip-crds --wait
 ```
 
 For cluster-wide scans with minimal access, add
@@ -41,25 +47,30 @@ only after reviewing the implications below. For a single existing namespace,
 set `scanner.namespace`. Helm creates the Role and RoleBinding there, with the
 ServiceAccount in the release namespace.
 
-## Configuration
+## Common settings
 
 | Value | Default | Description |
 | --- | --- | --- |
 | `image.repository` | `ghcr.io/jasperjumelet/kubepqc` | KubePQC container image repository. |
 | `image.tag` | chart app version | Image tag to deploy. |
+| `image.pullPolicy` | `IfNotPresent` | Use `Never` for preloaded local images. |
 | `scanner.scanInterval` | `5m` | Interval between active scans. |
 | `scanner.timeout` | `8s` | Timeout for each TLS handshake. |
+| `scanner.maxConcurrency` | `8` | Concurrent network workers, from 1 to 128. |
+| `scanner.retryAttempts` | `1` | Extra attempts on transient inspection failures, from 0 to 5. |
 | `scanner.namespace` | empty | An explicit namespace overrides cluster-wide discovery. |
 | `scanner.clusterDomain` | `cluster.local` | DNS suffix for Service probes. |
 | `scanner.includeSecrets` | `false` | Enable TLS Secret inventory and its list permission. |
 | `scanner.secretNamespaces` | `[]` | Limit Secret discovery to these existing namespaces during cluster-wide scans. |
 | `scanner.allowClusterWideSecrets` | `false` | With Secret discovery enabled, explicitly grant access to all Secrets in the cluster. Incompatible with a namespace list. |
 | `scanner.includePodEndpoints` | `false` | Opt in to TCP checks on ready EndpointSlice addresses. This can create substantial traffic. |
+| `scanner.meshEvidenceConfigMap` | `""` | Mount the `routes.json` key of an existing release-namespace ConfigMap for [route evidence](../../docs/service-mesh.md) import. |
 | `scanner.trustedCABundle` | empty | Additional PEM CA roots for private PKI. |
 | `scanner.trustClusterCA` | `false` | Trust the mounted service account CA for all TLS probes. Requires that mount. Mutually exclusive with `trustedCABundle`. |
 | `rbac.clusterWide` | `false` | With no explicit namespace, switch from release namespace to all namespaces. |
 | `rbac.updatePolicyStatus` | `false` | Opt in to writing policy audit results. |
 | `rbac.create` | `true` | Set false to provide your own RBAC for the scanner scope. |
+| `admission.policies` | `[]` | Per-namespace Pod restrictions for approved TLS servers. See [policy requirements](../../docs/namespace-enforcement.md). |
 | `networkPolicy.enabled` | `true` | Restrict inbound traffic to the dashboard and bundled PostgreSQL. Requires a CNI enforcing NetworkPolicy. |
 | `networkPolicy.dashboardIngress` | `[]` | Explicit ingress rules for authorized HTTP proxies or metrics scrapers. |
 | `service.type` | `ClusterIP` | Kubernetes service type for the dashboard. |
@@ -95,7 +106,7 @@ with `--include-secrets=true`. Inspect the scope in **Scan details**.
 | API group | Resource | Verb | Purpose |
 | --- | --- | --- | --- |
 | core | `services` | list | Service inventory and TLS target selection |
-| core | `pods` | list | Linkerd sidecar inventory |
+| core | `pods` | list | Istio and Linkerd sidecar inventory |
 | core | `secrets` | list | TLS Secret certificates, only when enabled |
 | `networking.k8s.io` | `ingresses` | list | Ingress inventory and TLS target selection |
 | `gateway.networking.k8s.io` | `gateways` | list | Gateway v1 listener inventory when installed |
@@ -108,9 +119,16 @@ The scanner requests TLS Secrets with a type selector, but Kubernetes
 `list` allows reading **all Secret contents in scope**. This includes database
 credentials if the release namespace is in scope. Keep inventory disabled
 where that access is inappropriate. The database pod mounts no API token.
-The supplied policy CRD is cluster-scoped installation metadata even when
-the scanner uses a namespaced Role. Use Helm's `--skip-crds` on installation
-when the CRD is managed separately or policy reporting is unnecessary.
+The supplied audit CRD is a cluster-wide definition for namespaced policies.
+The example skips its installation. Omit `--skip-crds` on a fresh install
+when the installer should create that definition. For an existing release,
+install or update it separately before enabling `rbac.updatePolicyStatus`.
+
+The optional [admission profile](../../docs/namespace-enforcement.md)
+requires Kubernetes 1.30+ and installer access to cluster-scoped
+`admissionregistration.k8s.io/v1` ValidatingAdmissionPolicies and their
+bindings. It adds no scanner permissions. It works independently of the
+audit CRD and excludes sidecar-injected Pods in the selected namespaces.
 
 ## Optional PostgreSQL
 

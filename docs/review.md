@@ -1,9 +1,9 @@
 # Engineering review of KubePQC
 
-Baseline `2d62dcd`. The user-facing problem was that a single green status
-could conceal an unreadable API, a failed handshake or an untrusted
-certificate. Existing strengths were a bounded scheduler, local processing,
-a standards vocabulary and existing CIRCL signature checks. These remain.
+This historical review compares the inventory console and storage changes
+against baseline `2d62dcd`. The recorded run predates the mesh and admission
+tests. For current checks, see the [Minikube suite](../test/integration/minikube/README.md),
+[mesh tests](service-mesh.md) and [namespace policies](namespace-enforcement.md).
 
 ## Findings and changes
 
@@ -15,7 +15,7 @@ a standards vocabulary and existing CIRCL signature checks. These remain.
 | High | Default cluster-wide reads and automatic audit writes gave the scanner more authority than it needed. | Default namespaced Role and RoleBinding. Status updates require explicit opt-in and use the selected namespace. Test rendered RBAC and policy phases. |
 | High | The initial scan blocked the HTTP server and API/database failures could expose diagnostics. | Separate liveness, readiness and history health. Sanitize errors, publish immutable JSON, restrict HTTP methods and use a strict browser policy. |
 | Medium | Most orchestration lived in one CLI file and the dashboard duplicated the scan path. | One pipeline shared by CLI and HTTP, with separate discovery, transport, certificate, assessment and report code. |
-| Medium | The old page prioritized a global hybrid score, omitted namespace triage and specially handled only ML-DSA. | React views start from the inventory. Every row exposes evidence and actions. Backend metrics follow namespace selection. Invalid checks take priority. |
+| Medium | The old page prioritized a global hybrid score, omitted namespace triage and specially handled only ML-DSA. | React uses per-namespace scores from the report. Prometheus metrics cover the entire scan. Invalid checks take priority. |
 | Medium | Reports disappeared on restart. | Opt-in PostgreSQL, exact scoped JSON, retention and history API. Real database reconnect, concurrency and rollback tests. |
 | Medium | The old development image combined production and demo binaries. | Separate Docker targets, compiled local assets, updated client-go and CIRCL dependencies, lockfiles, CI and dependency checks. |
 
@@ -54,8 +54,8 @@ and upgraded in place. Optional policy CRDs and writes were left disabled.
   CA enabled. The service also accepted classical key exchange and TLS 1.2.
   These are observations of a test endpoint. They say nothing about other
   clients, all replicas or the security of an entire cluster.
-- The final local profile keeps the cluster-wide inventory with Secret access
-  off. Test snapshots stay in their own history scopes. No performance,
+- The final test profile used cluster-wide inventory with Secret access
+  off. Test snapshots stayed in their own history scopes. No performance,
   disaster recovery or enforcement guarantees follow from this run.
 
 ## Residual risk
@@ -69,22 +69,15 @@ and upgraded in place. Optional policy CRDs and writes were left disabled.
    hostnames and EndpointSlice addresses.
 3. Neither wildcard hosts nor one Service sample establish coverage of every
    replica. Gateway references are configuration only. TLS clients can reject
-   unsupported certificates before showing a chain. Revocation, traffic
-   capture, mTLS client identity and application-level cryptography are absent.
+   unsupported certificates before showing a chain. Ordinary Service probes
+   cannot check revocation, prove mesh mTLS or identify cryptography in
+   application code.
 4. The built-in database has no transport TLS, backup or high availability.
    A failed history write has no durable retry queue. Large reports need
    load tests. The browser downloads an entire snapshot before filtering.
 5. The readiness score measures the tested hybrid KEX offers on assessed
    paths. It cannot certify a cluster. The older classification field remains
    for compatibility. Prefer the individual checks and follow-up actions.
-
-## Console review
-
-The old dashboard had blue surface gradients, a glowing status dot, tracked
-uppercase labels, uneven spacing and a wide evidence column. The redesign
-uses a four-pixel spacing scale, graphite navigation, a single family of line
-icons, readable text and tabular figures. Color represents check status in the
-algorithm comparison. A detail panel keeps long identifiers out of the table.
-Keyboard focus, mobile navigation, a persisted theme switch and static local
-assets support routine operational use. The theme preference is separate
-from scan data. See [web documentation](../web/README.md) for credits.
+6. Admission constrains Pod configuration at API request time. Operators
+   must still verify image behavior, control who may change allowed profiles
+   and confirm the intended endpoint serves every connection.

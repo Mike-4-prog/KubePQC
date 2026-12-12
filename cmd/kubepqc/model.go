@@ -7,6 +7,7 @@ import (
 	"github.com/jasperjumelet/kubepqc/internal/assessment"
 	"github.com/jasperjumelet/kubepqc/internal/certinventory"
 	"github.com/jasperjumelet/kubepqc/internal/evidence"
+	"github.com/jasperjumelet/kubepqc/internal/mesh"
 	reportcontract "github.com/jasperjumelet/kubepqc/internal/report"
 	"github.com/jasperjumelet/kubepqc/internal/standards"
 )
@@ -24,6 +25,8 @@ const (
 )
 
 type finding struct {
+	Mesh                  string         `json:"mesh,omitempty"`
+	MeshRoute             *mesh.Route    `json:"meshRoute,omitempty"`
 	Resource              evidence.Asset `json:"resource"`
 	PQC                   pqcAssessment  `json:"pqc"`
 	NegotiatedGroup       string         `json:"negotiatedGroup,omitempty"`
@@ -120,6 +123,7 @@ type podPortSummary struct {
 }
 
 type scanScope struct {
+	MeshEvidence        bool     `json:"meshEvidence,omitempty"`
 	Namespace           string   `json:"namespace"`
 	IncludeSecrets      bool     `json:"includeSecrets"`
 	SecretNamespaces    []string `json:"secretNamespaces,omitempty"`

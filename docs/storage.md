@@ -7,6 +7,15 @@ resource identities, certificate metadata, findings and their evidence.
 Historical findings retain the assessment from scan time. There is no
 reclassification against the current policy.
 
+If you import [mesh route samples](service-mesh.md), the projected route
+findings also enter history. A fresh scan can contain an older sample.
+Compare observation times before treating repeated entries as new traffic.
+Removing the input file or disabling the collector does not erase
+previously saved snapshots. File imports use a separate history key based on
+the discovery mode, namespace and Secret scope, and evidence file path.
+In Helm all such ConfigMaps mount at the same path. Change `history.scope`
+when changing trust boundaries.
+
 Treat these snapshots as sensitive inventory. Restrict HTTP and database
 access, protect backups, use encrypted storage and keep bind-parameter
 logging disabled. Never supply raw Secrets, keys, bearer tokens or kubeconfig

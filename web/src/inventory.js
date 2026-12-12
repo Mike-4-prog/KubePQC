@@ -20,7 +20,7 @@ export function normalize(finding) {
   const area = source.startsWith('ingress/') || source === 'explicit-endpoint' ? 'edge'
     : source.startsWith('service/') ? 'internal'
     : ['tls-secret', 'cert-manager'].includes(source) ? 'certs'
-    : source === 'service-mesh' || source.startsWith('pod/') || source.startsWith('endpointslice/') ? 'discovery'
+    : ['service-mesh', 'mesh-route'].includes(source) || source.startsWith('pod/') || source.startsWith('endpointslice/') ? 'discovery'
     : ['service-inventory', 'ingress-inventory', 'gateway'].includes(source) ? 'discovery' : 'other'
   const search = [kind, name, namespace, source, finding.target, finding.classification,
     finding.tlsVersion, finding.cipherSuite, finding.negotiatedGroup, finding.hybridProbeGroup,

@@ -1,0 +1,26 @@
+# Server-side dry run only. The digest is deliberately fictitious.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: tls-demo
+spec:
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext:
+    seccompProfile: {type: RuntimeDefault}
+  containers:
+    - name: server
+      image: registry.example.com/tls-demo@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      args: ["--hybrid-required"]
+      ports:
+        - {name: https, containerPort: 8443}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities: {drop: ["ALL"]}
+      volumeMounts:
+        - {name: tls, readOnly: true, mountPath: /etc/tls}
+  volumes:
+    - name: tls
+      secret: {secretName: tutorial-tls}

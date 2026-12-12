@@ -1,0 +1,9 @@
+# Server-side dry run only. Both rollout digests are fictitious.
+admission:
+  policies:
+    - namespace: pqc-enforced
+      images:
+        - registry.example.com/tls-demo@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        - registry.example.com/tls-demo@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+      args: ["--hybrid-required"]
+      tlsSecret: tutorial-tls

@@ -32,10 +32,13 @@ the test directory and never falls back to sample data.
 - Select a resource name to inspect all checks independently, including
   signature verification, trust, TLS fallback and scanner notes. Use
   **Scan details** to inspect gaps, counts, versions and storage status.
-- The latest scan refreshes every 15 seconds. Select a saved scan in
+- The browser polls for the latest report every 15 seconds. The scanner
+  runs on its own [schedule](../docs/scanner-scheduling.md). Select a saved scan in
   the header to pause updates and inspect that snapshot. **Export JSON**
   downloads the complete selected report, including hidden findings.
   Treat exported inventory as sensitive operational data.
+- For a mesh finding, check the source. Sidecar enrollment and an imported
+  route sample have different [evidence limits](../docs/evidence-model.md#istio-and-linkerd).
 - The moon or sun control changes the theme and stores only that preference
   in this browser.
 

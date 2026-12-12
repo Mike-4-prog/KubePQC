@@ -24,6 +24,7 @@ import (
 )
 
 type dashboardConfig struct {
+	MeshEvidence                               string
 	Kubeconfig, KubeContext, Namespace, Listen string
 	SecretNamespaces                           []string
 	Interval, Timeout                          time.Duration
@@ -55,6 +56,14 @@ func runScan(ctx context.Context, cfg dashboardConfig) report {
 			stats.Listed = s.Listed
 		}
 	}
+	if cfg.MeshEvidence != "" {
+		routes, err := readRoutes(cfg.MeshEvidence, cfg.Namespace)
+		if err != nil {
+			stats.Issues = append(stats.Issues, scanIssue{"mesh-route", "Cannot read mesh evidence. Check format and namespace", cfg.Namespace})
+		} else {
+			found = append(found, routes...)
+		}
+	}
 	r := buildReport(found)
 	r.Scan = stats
 	if cfg.Discover {
@@ -63,6 +72,10 @@ func runScan(ctx context.Context, cfg dashboardConfig) report {
 			IncludeSecrets: cfg.Scan.IncludeSecrets, IncludePodEndpoints: cfg.IncludePodEndpoints,
 			SecretNamespaces: cfg.SecretNamespaces,
 		}
+	}
+	if cfg.MeshEvidence != "" {
+		r.Scope.MeshEvidence = true
+		r.Scope.Namespace = cfg.Namespace
 	}
 	return r
 }
@@ -262,13 +275,8 @@ func discoverCluster(ctx context.Context, client kubernetes.Interface, dyn dynam
 	}
 	record("pods", pages(ctx, opts, client.CoreV1().Pods(ns).List, func(p *corev1.PodList) string {
 		listed["pods"] += len(p.Items)
-		for _, pod := range p.Items {
-			for _, c := range pod.Spec.Containers {
-				if c.Name == "linkerd-proxy" {
-					findings = append(findings, finding{Target: "pod/" + pod.Namespace + "/" + pod.Name, Source: "service-mesh", Classification: meshObserved, Severity: "info", Reasons: []string{"Linkerd proxy observed. Route mTLS was not tested"}})
-					break
-				}
-			}
+		for i := range p.Items {
+			findings = append(findings, proxyFindings(&p.Items[i])...)
 		}
 		return p.GetContinue()
 	}))

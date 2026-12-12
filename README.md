@@ -9,6 +9,13 @@ was found? What was actually verified? What needs attention?
 **Development branch.** Build this checkout locally. Published 0.1.x images
 do not contain the React console, the new flags or the PostgreSQL history API.
 
+| Start here | What you will learn |
+| --- | --- |
+| [Operator guide](docs/operator-guide.md) | Install with Helm, choose [chart values](docs/operator-guide.md#helm-values), read a scan and fix a TLS finding. |
+| [Optional Minikube tutorial](docs/tutorial.md) | Compare classical, mixed and hybrid-only Services, remediate them and verify the next scan. |
+| [Istio and Linkerd](docs/service-mesh.md) | Distinguish sidecar enrollment from a measured proxy-to-proxy handshake. |
+| [Namespace policies](docs/namespace-enforcement.md) | Audit endpoints, restrict Pod admission and test rejection in a dedicated namespace. |
+
 ## Investigate a namespace
 
 1. Open **Scan details**. Check the scan scope, API failures and number of
@@ -27,7 +34,7 @@ do not contain the React console, the new flags or the PostgreSQL history API.
 | Finding | How to interpret it |
 | --- | --- |
 | Validated | The inspection handshake selected ML-KEM or one specific certificate signature was verified. Read the check and its location. |
-| Discovered | A key, signature identifier or restricted offer was observed without that stronger proof. |
+| Discovered | An algorithm identifier, accepted restricted offer or imported mesh sample contains PQC evidence. |
 | Invalid | A supplied signature failed its matching verification check. |
 | Not observed | The checks found no recognized PQC evidence in the assessed material. |
 | Unknown | Evidence is insufficient. Check the error category and retry. |
@@ -49,9 +56,11 @@ an entire resource, production traffic or a FIPS 140-3 module. See the
 - TLS Secrets and live peers share the [certificate verifier](docs/slh-dsa-interoperability.md).
   The public key, issuer signature, path trust and key exchange are separate.
   The scanner never stores raw certificates, key bytes or Secret data.
-- Gateway API v1 TLS/HTTPS listeners, cert-manager Certificates and Linkerd
-  enrollment are configuration evidence. Optional EndpointSlice TCP checks
-  report open advertised ports. No node mounts, Pod exec or packet capture.
+- Gateway API v1 TLS/HTTPS listeners, cert-manager Certificates and Istio or
+  Linkerd sidecars provide configuration evidence. Optional EndpointSlice TCP
+  checks report open advertised ports. The scanner needs no node mounts, Pod
+  exec or packet capture. The separate [mesh lab](docs/service-mesh.md)
+  supplies route evidence for CLI or dashboard import.
 - One active sample does not cover every load-balanced backend. This is a
   TLS/PKI scanner. Cryptography inside arbitrary application code, images,
   databases and node filesystems remains outside its visibility.
@@ -78,13 +87,14 @@ binds to [127.0.0.1:8080](http://127.0.0.1:8080). Supply `--ca-file` for
 a private root. Do not pass passwords, raw IP addresses or URL paths.
 Without `--serve`, output is JSON or `--output text`. A partial Kubernetes
 scan still prints its report and exits nonzero. A negative finding alone does
-not cause a nonzero exit.
+not cause a nonzero exit. Unlike the chart, CLI discovery defaults to all
+namespaces with Secret inventory enabled. Restrict its scope explicitly.
 
 ## Helm and PostgreSQL
 
-Start with the [local Helm chart](charts/kubepqc/README.md). Build the image
-from this checkout with `docker build -t kubepqc:local-0.2.0-dev .` and load it into the
-approved Minikube profile. The chart defaults to its release namespace,
+Follow the [installation steps](docs/operator-guide.md#install-the-local-helm-chart)
+to build, load and run the matching scanner image. The [local chart](charts/kubepqc/README.md)
+defaults to its release namespace,
 read-only discovery, a private ClusterIP, inbound NetworkPolicy and
 in-memory storage. NetworkPolicy requires support from your CNI. **There is
 no built-in authentication.** Use port-forwarding or an authenticated reverse
@@ -97,7 +107,7 @@ This local example explicitly trusts the mounted Minikube CA on all TLS probes.
 The default chart uses system roots. Restart after a CA rotation.
 The chart disables Secret inventory by default. Live TLS probes remain available.
 To include certificates from selected namespaces only, set
-`scanner.includeSecrets=true` and `scanner.secretNamespaces=[payments,edge]`
+`scanner.includeSecrets` to `true` and `scanner.secretNamespaces` to `[payments, edge]`
 in the cluster-wide profile. Kubernetes allows reading **all Secrets** in
 each selected namespace, even with a TLS-only selector. See the
 [chart permissions](charts/kubepqc/README.md#rbac) before enabling it.
@@ -117,9 +127,12 @@ History is opt-in. The default retention when enabled is 100 snapshots.
 | `GET /api/history`, `GET /api/history/{id}` | Recent snapshots and individual historical reports in this scope |
 | `GET /metrics` | Readiness, coverage, errors and persistence health |
 
-The optional namespaced `PQCTransportPolicy` CRD only publishes audit status
-with `rbac.updatePolicyStatus=true` or `--update-policy-status`. No traffic is
-blocked. Missing observations cannot produce a compliant verdict. Review
+The scanner publishes namespaced `PQCTransportPolicy` audit status with
+`rbac.updatePolicyStatus=true` or `--update-policy-status`. Missing probe
+results prevent a compliant verdict. The chart's separate
+[`admission.policies`](docs/namespace-enforcement.md) can restrict Pods to
+approved server images and startup settings. The TLS listener enforces key
+exchange during each handshake. Review
 [RBAC](charts/kubepqc/README.md), [scheduling](docs/scanner-scheduling.md),
 [architecture](ARCHITECTURE.md), [review](docs/review.md) and
 [roadmap](ROADMAP.md) before rollout.

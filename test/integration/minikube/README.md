@@ -1,4 +1,17 @@
-# Minikube certificate inventory validation
+# Minikube validation
+
+Run only in an isolated Minikube environment. The tests have separate
+prerequisites and clean up their own workloads. Installing a mesh or a CRD
+is a separate action that can change cluster-wide behavior.
+
+| Test | What it exercises |
+| --- | --- |
+| [TLS tutorial](../../../docs/tutorial.md) | Three real Services, Helm installation, KEX audit before and after remediation. |
+| [Istio and Linkerd](../../../docs/service-mesh.md) | One client, one HTTP server, proxy mTLS, selected group and unmeshed control per run. |
+| [Namespace admission](../../../docs/namespace-enforcement.md) | Server-side Pod admission and isolation of a second namespace. |
+| [Certificate inventory](#certificate-inventory) | Seven public certificate fixtures, including an invalid signature. |
+
+## Certificate inventory
 
 This integration test requires Bash, Go and kubectl. Run it from a checkout
 with the dashboard built as described in the [project README](../../../README.md).

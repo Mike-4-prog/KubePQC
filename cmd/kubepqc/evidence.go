@@ -35,6 +35,10 @@ func normalizedEvidence(f finding, observedAt time.Time) []evidence.Observation 
 	case f.Source == "service-mesh":
 		asset = kubernetesAsset("pod", f.Target)
 		state, confidence = evidence.Configured, "medium"
+	case f.Source == "mesh-route" && f.MeshRoute != nil:
+		r := f.MeshRoute
+		asset = evidence.Asset{Kind: "mesh-route", Namespace: r.Namespace, Name: r.ClientPod + " → " + r.ServerPod}
+		state, confidence, observedAt = evidence.Negotiated, "medium", r.ObservedAt
 	case strings.HasPrefix(f.Source, "pod/"):
 		asset = kubernetesAsset("pod", f.Source)
 		state, confidence = evidence.InventoryOnly, "medium"
@@ -50,7 +54,7 @@ func normalizedEvidence(f finding, observedAt time.Time) []evidence.Observation 
 	if isEligibleTLSPath(f) && f.TLSVersion == "" {
 		state, confidence = evidence.Unknown, "low"
 	}
-	if f.NegotiatedGroup != "" {
+	if f.NegotiatedGroup != "" && f.MeshRoute == nil {
 		description = "Inspection handshake selected " + f.NegotiatedGroup
 	}
 	observations := []evidence.Observation{{

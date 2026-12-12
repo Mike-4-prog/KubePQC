@@ -1,0 +1,82 @@
+{{- $seen := dict -}}
+{{- range $policy := (.Values.admission | default dict).policies }}
+{{- if not (semverCompare ">=1.30-0" $.Capabilities.KubeVersion.Version) }}
+{{- fail "admission.policies requires Kubernetes 1.30 or later" }}
+{{- end }}
+{{- $ns := $policy.namespace }}
+{{- if or (eq $ns $.Release.Namespace) (eq $ns "default") (hasPrefix "kube-" $ns) }}
+{{- fail "admission.policies requires a dedicated namespace outside default, kube-* and the release namespace" }}
+{{- end }}
+{{- if hasKey $seen $ns }}
+{{- fail (printf "duplicate admission policy for namespace %s" $ns) }}
+{{- end }}
+{{- $_ := set $seen $ns true }}
+{{- $name := printf "%s-%s.security.kubepqc.io" (include "kubepqc.fullname" $ | trunc 50 | trimSuffix "-") (printf "%s/%s/%s" $.Release.Namespace $.Release.Name $ns | sha256sum | trunc 12) }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "kubepqc.labels" $ | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods", "pods/ephemeralcontainers"]
+        scope: Namespaced
+  variables:
+    - name: app
+      expression: object.spec.containers[0]
+  validations:
+    - expression: >-
+        size(object.spec.containers) == 1 &&
+        !has(object.spec.initContainers) && !has(object.spec.ephemeralContainers)
+      message: "KubePQC requires one TLS server and no init, sidecar or ephemeral containers."
+    - expression: >-
+        variables.app.image in {{ mustToJson $policy.images }} &&
+        !has(variables.app.command) &&
+        {{- if $policy.args }}
+        has(variables.app.args) && variables.app.args == {{ mustToJson $policy.args }}
+        {{- else }}
+        !has(variables.app.args)
+        {{- end }}
+      message: "KubePQC requires an approved hybrid-only image digest, original entrypoint and exact arguments."
+    - expression: >-
+        !has(variables.app.env) && !has(variables.app.envFrom) &&
+        !has(variables.app.workingDir) && !has(variables.app.lifecycle) &&
+        (!has(variables.app.livenessProbe) || !has(variables.app.livenessProbe.exec)) &&
+        (!has(variables.app.readinessProbe) || !has(variables.app.readinessProbe.exec)) &&
+        (!has(variables.app.startupProbe) || !has(variables.app.startupProbe.exec)) &&
+        has(object.spec.enableServiceLinks) && !object.spec.enableServiceLinks &&
+        has(object.spec.automountServiceAccountToken) && !object.spec.automountServiceAccountToken
+      message: "KubePQC forbids environment, working directory, lifecycle and exec probe overrides. Disable service links and token automount."
+    - expression: >-
+        has(object.spec.volumes) && size(object.spec.volumes) == 1 &&
+        has(object.spec.volumes[0].secret) &&
+        object.spec.volumes[0].secret.secretName == {{ mustToJson $policy.tlsSecret }} &&
+        !has(object.spec.volumes[0].secret.items) &&
+        has(variables.app.volumeMounts) && size(variables.app.volumeMounts) == 1 &&
+        variables.app.volumeMounts[0].name == object.spec.volumes[0].name &&
+        variables.app.volumeMounts[0].mountPath == "/etc/tls" &&
+        variables.app.volumeMounts[0].readOnly &&
+        !has(variables.app.volumeMounts[0].subPath) && !has(variables.app.volumeMounts[0].subPathExpr)
+      message: "KubePQC requires only the approved TLS Secret mounted read-only at /etc/tls without remapping."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "kubepqc.labels" $ | nindent 4 }}
+spec:
+  policyName: {{ $name }}
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: {{ $ns | quote }}
+{{- end }}
