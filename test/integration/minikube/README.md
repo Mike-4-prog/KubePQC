@@ -94,8 +94,7 @@ the chart. The TLS demo manifests require their own test credentials.
 ## Reopen the local console
 
 For a repository chart release named `kubepqc` in `kubepqc-system`, start a
-loopback-only tunnel. The [published chart](https://docs.kubepqc.com/#installation)
-and the [tutorial](tutorial.md) use different Service names.
+loopback-only tunnel. The [tutorial](tutorial.md) uses a separate release.
 
 Linux and macOS in Bash
 

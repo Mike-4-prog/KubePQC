@@ -42,11 +42,10 @@ history:
   existingSecret: kubepqc-db
 ```
 
-**Chart 0.2.0 installs a cluster-wide policy definition and may require administrator access.**
-The repository command below needs only namespace permissions.
+**Chart 0.3.0 leaves the optional policy definition out of the default install.**
 
 ```sh
-helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0 -f history.yaml
+helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.3.0 -f history.yaml
 ```
 
 For the repository chart, use `helm install kubepqc ./charts/kubepqc -f history.yaml`

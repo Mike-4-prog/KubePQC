@@ -23,12 +23,11 @@ The scanner runs in your cluster with read-only access to that namespace.
 Secret inventory is off. Ingress hosts can resolve outside the cluster.
 KubePQC never exports private keys, raw traffic or Secret values.
 
-**Chart 0.2.0 installs a cluster-wide policy definition and may require administrator access.**
-[Install from a checkout](charts/kubepqc/README.md) for a namespace-only setup.
+**Chart 0.3.0 leaves the optional policy definition out of the default install.**
 
 ```sh
-helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0 --wait
-kubectl port-forward service/kubepqc-kubepqc 8080:8080
+helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.3.0 --wait
+kubectl port-forward service/kubepqc-dashboard 8080:8080
 ```
 
 Leave the terminal open and visit [the dashboard](http://127.0.0.1:8080/).

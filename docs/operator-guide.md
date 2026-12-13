@@ -23,18 +23,16 @@ outside the cluster.
 
 ### Install from GHCR using OCI
 
-**Chart 0.2.0 installs a cluster-wide policy definition and may require administrator access.**
-The [repository chart](#install-from-this-repository) needs only namespace permissions.
+**Chart 0.3.0 leaves the optional policy definition out of the default install.**
 
 ```sh
-helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0 --wait
-kubectl port-forward service/kubepqc-kubepqc 8080:8080
+helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.3.0 --wait
+kubectl port-forward service/kubepqc-dashboard 8080:8080
 ```
 
 ### Install from this repository
 
 Run these commands from the [repository root](https://github.com/jasperjumelet/KubePQC).
-The development chart uses a different Service name and omits the CRD by default.
 
 ```sh
 helm install kubepqc ./charts/kubepqc --wait
@@ -258,7 +256,7 @@ cover the offers tested. Certificate signatures and trust remain separate.
 To inspect the [published OCI chart](#install-from-ghcr-using-oci), run
 
 ```sh
-helm show values oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0
+helm show values oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.3.0
 ```
 
 For the [repository chart](../charts/kubepqc/values.yaml) described below,
@@ -348,7 +346,7 @@ The dashboard also serves `/api/report`, `/api/history`, `/api/history/{id}`,
 access. Anyone with dashboard access can read the entire scan.
 
 - **Artifact Hub tracking warning?** Check that GHCR serves the chart with
-  `helm show chart oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0`.
+  `helm show chart oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.3.0`.
   If it returns the chart details, you can [install directly from GHCR](#install-from-ghcr-using-oci).
 - **Still starting?** Readiness requires a completed scan.
   Check image pulls, scheduling and access to the selected namespace.
