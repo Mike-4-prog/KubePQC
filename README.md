@@ -23,11 +23,12 @@ The scanner has read-only access. Secret inventory and PostgreSQL history
 are off. Ingress hosts can resolve outside the cluster. KubePQC never
 exports private keys, raw traffic or Secret values.
 
-The [repository chart](charts/kubepqc/README.md) scans all namespaces by
-default. Chart 0.3.0 requires `rbac.clusterWide=true` for the same scope.
+Helm registers the [policy CRD](https://docs.kubepqc.com/#policies) on
+fresh installs. No policies are created. To scan only the release
+namespace, add `--set rbac.clusterWide=false` to the install command.
 
 ```sh
-helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.3.0 --set rbac.clusterWide=true --wait
+helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.4.0 --wait
 kubectl port-forward service/kubepqc-dashboard 8080:8080
 ```
 

@@ -19,26 +19,24 @@ Ingress hosts can resolve outside the cluster.
 
 Choose one method. To run the dashboard in another existing namespace,
 add the same `-n payments` to both commands. This sets where the dashboard
-runs. For a single-namespace scan, set `rbac.clusterWide=false` instead of
-`true` or specify `scanner.namespace=payments`.
+runs. To narrow discovery, set `rbac.clusterWide=false` for the release
+namespace or specify `scanner.namespace=payments`.
+
+Both methods use `kubepqc-dashboard` for the Service and Deployment by
+default, regardless of the release name. Fresh installs require permission
+to register the [policy CRD](namespace-enforcement.md#2-audit-live-paths)
+cluster-wide. Helm creates no policies.
 
 ### Install from GHCR using OCI
 
-Version 0.3.0 requires an explicit setting to scan all namespaces.
-Use the release name `kubepqc` for the Service name shown here.
-
 ```sh
-helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.3.0 --set rbac.clusterWide=true --wait
+helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.4.0 --wait
 kubectl port-forward service/kubepqc-dashboard 8080:8080
 ```
 
 ### Install from this repository
 
 Run these commands from the [repository root](https://github.com/jasperjumelet/KubePQC).
-This chart scans all namespaces by default. The dashboard Service and
-Deployment are named `kubepqc-dashboard` regardless of the release name.
-A fresh install also registers the [policy CRD](namespace-enforcement.md#2-audit-live-paths)
-cluster-wide. It creates no policies.
 
 ```sh
 helm install kubepqc ./charts/kubepqc --wait
@@ -262,7 +260,7 @@ cover the offers tested. Certificate signatures and trust remain separate.
 To inspect the [published OCI chart](#install-from-ghcr-using-oci), run
 
 ```sh
-helm show values oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.3.0
+helm show values oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.4.0
 ```
 
 For the [repository chart](../charts/kubepqc/values.yaml) described below,
@@ -352,7 +350,7 @@ The dashboard also serves `/api/report`, `/api/history`, `/api/history/{id}`,
 access. Anyone with dashboard access can read the entire scan.
 
 - **Artifact Hub tracking warning?** Check that GHCR serves the chart with
-  `helm show chart oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.3.0`.
+  `helm show chart oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.4.0`.
   If it returns the chart details, you can [install directly from GHCR](#install-from-ghcr-using-oci).
 - **Still starting?** Readiness requires a completed scan.
   Check image pulls, scheduling and access to the selected namespace.
@@ -372,7 +370,9 @@ Keep the original release name, namespace and values on upgrade. If you
 installed as `scan`, use `scan` in place of `kubepqc`. Review changes to
 permissions before upgrading.
 
-**Upgrading from 0.3.0?** The repository chart defaults to all namespaces.
+**Upgrading from 0.3.0?** Check the [policy CRD](namespace-enforcement.md#2-audit-live-paths)
+before enabling audit reporting. Helm skips CRD installation during upgrades.
+The new chart defaults to all namespaces.
 Set `rbac.clusterWide=false` to keep scanning only the release namespace.
 If reusing old values, set `rbac.clusterWide=true` and clear any explicit
 `scanner.namespace` to scan all namespaces. Review any

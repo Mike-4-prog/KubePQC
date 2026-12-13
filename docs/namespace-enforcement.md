@@ -39,8 +39,8 @@ administrative endpoints or files in the certificate directory.
 
 ## 2. Audit live paths
 
-A fresh install from this checkout registers the [PQCTransportPolicy CRD](../charts/kubepqc/crds/security.kubepqc.io_pqctransportpolicies.yaml)
-cluster-wide. It creates no policies. The published 0.3.0 chart omits
+A fresh install of chart 0.4.0 registers the [PQCTransportPolicy CRD](../charts/kubepqc/crds/security.kubepqc.io_pqctransportpolicies.yaml)
+cluster-wide. It creates no policies. Chart 0.3.0 omitted
 the CRD. [Helm leaves existing CRDs alone on upgrade](https://helm.sh/docs/topics/charts/#custom-resource-definitions-crds).
 For 0.3.0 or an upgrade, have an administrator review and apply the matching
 definition once from the repository root if missing.
