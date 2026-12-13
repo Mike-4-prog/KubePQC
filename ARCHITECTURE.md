@@ -30,7 +30,7 @@ CLI or periodic timer
 ## Trust boundaries
 
 The scanner inventories Istio and Linkerd sidecars with its existing Pod
-list permission. The [Minikube mesh test](docs/service-mesh.md) collects
+list permission. The [Minikube mesh test](test/integration/minikube/mesh.md) collects
 route evidence separately. A sampled route and a Service TLS probe describe
 different connections. Only the latter enters endpoint readiness and policy
 status.

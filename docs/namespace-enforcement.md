@@ -1,5 +1,8 @@
 # Require hybrid TLS in a namespace
 
+**Development chart only.** These settings require the matching chart and
+scanner from this checkout. For 0.1.1, [configure the TLS listener](operator-guide.md#remediate-and-enforce-hybrid-tls).
+
 Use three controls together. The **server** rejects classical clients during
 the handshake. **Pod admission** limits new workloads in a dedicated namespace
 to server configurations you have tested. **KubePQC** probes discoverable TLS
@@ -17,26 +20,6 @@ separately. This admission profile rejects sidecars, including injected mesh
 proxies. Use it only in dedicated single-container TLS server namespaces.
 NetworkPolicy can narrow the reachable ports and peers if the CNI supports
 it. It cannot require a particular TLS group.
-
-## Try the admission checks without deploying a server
-
-From the repository root, use Bash with kubectl, Helm and a disposable
-Minikube cluster running Kubernetes 1.30 or newer with
-[ValidatingAdmissionPolicy](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)
-enabled. The script checks the context before every cluster operation.
-
-```bash
-bash charts/kubepqc/tests/admission-minikube.sh
-```
-
-The script creates two temporary namespaces, one cluster-scoped policy and
-one binding. It uses server-side dry runs with **fictitious digests** so no
-image or TLS Secret is required. Expect both approved versions to pass.
-Changing the arguments, entrypoint, environment, lifecycle, exec probe, image,
-Secret or service links must fail. Classical arguments must still pass in
-the control namespace. The script cleans up its own resources on exit.
-This tests the API server's decisions. For actual handshake and remediation
-tests, use the [TLS tutorial](tutorial.md) in its own namespace.
 
 ## 1. Test the server and its callers
 
@@ -56,20 +39,12 @@ administrative endpoints or files in the certificate directory.
 
 ## 2. Audit live paths
 
-Use the `kubectl_minikube` and `helm_minikube` context guards, local scanner
-image and `pqc-guide.yaml`
-from the [operator guide](operator-guide.md#install-the-local-helm-chart).
-The following assumes an existing dedicated namespace `pqc-enforced`, the
-release `guide` in `pqc-guide` and no other scanner writing status there.
-Install the namespaced policy CRD **once** if your cluster does not already
-have it. The CRD definition itself is cluster-scoped.
+Use a dedicated namespace such as `pqc-enforced` with a single scanner
+writing policy status. Have a cluster administrator install the matching
+[policy CRD](../charts/kubepqc/crds/security.kubepqc.io_pqctransportpolicies.yaml)
+once and confirm it is established. The definition is cluster-scoped.
 
-```bash
-kubectl_minikube create -f charts/kubepqc/crds/security.kubepqc.io_pqctransportpolicies.yaml
-kubectl_minikube wait --for=condition=Established crd/pqctransportpolicies.security.kubepqc.io --timeout=60s
-```
-
-Save these overrides as `audit.yaml`. Configure the scanner's CA bundle for
+Merge these settings into your development release values. Configure the scanner's CA bundle for
 private issuers as described in the operator guide.
 
 ```yaml
@@ -79,9 +54,10 @@ rbac:
   updatePolicyStatus: true
 ```
 
-```bash
-helm_minikube upgrade guide ./charts/kubepqc -n pqc-guide -f pqc-guide.yaml -f audit.yaml --wait
-kubectl_minikube -n pqc-enforced apply -f - <<'YAML'
+Upgrade that release with the full values file. Save this policy as
+`strict.yaml`.
+
+```yaml
 apiVersion: security.kubepqc.io/v1alpha1
 kind: PQCTransportPolicy
 metadata:
@@ -90,8 +66,11 @@ spec:
   requireHybridMLKEM: true
   rejectClassicalTLS13Fallback: true
   rejectTLS12Fallback: true
-YAML
-kubectl_minikube -n pqc-enforced get pqctp strict -o yaml
+```
+
+```sh
+kubectl -n pqc-enforced apply -f strict.yaml
+kubectl -n pqc-enforced get pqctp strict -o yaml
 ```
 
 Each boolean defaults to true. A false value relaxes only that audit check.
@@ -119,6 +98,7 @@ sample cannot certify all namespace traffic, authentication or FIPS status.
 
 ## 3. Restrict Pod admission
 
+Use Kubernetes 1.30+ with [ValidatingAdmissionPolicy](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/).
 The Helm installer needs permission to manage cluster-scoped
 `validatingadmissionpolicies` and `validatingadmissionpolicybindings` in
 `admissionregistration.k8s.io/v1`. Kubernetes matches the
@@ -158,22 +138,14 @@ admission:
   such as Services and EndpointSlices, and the admission rules themselves.
   Protect the release and its upgrade credentials.
 
-Install in a test namespace first. Keep a copy of every values file.
-
-```bash
-helm_minikube upgrade guide ./charts/kubepqc -n pqc-guide \
-  -f pqc-guide.yaml -f audit.yaml -f admission.yaml --wait
-kubectl_minikube get validatingadmissionpolicies,validatingadmissionpolicybindings \
-  -l app.kubernetes.io/instance=guide
-```
-
+Apply the admission values to your development release in a test environment
+first. Keep all existing settings and a copy of every values file.
 Check the policy's `status.typeChecking.expressionWarnings`. After the API
-server picks up the binding, run `kubectl_minikube -n pqc-enforced create --dry-run=server
--f reviewed-pod.yaml` on a Pod manifest using the actual approved digest.
+server picks up the binding, run `kubectl -n pqc-enforced create --dry-run=server -f reviewed-pod.yaml` on a Pod manifest using the actual approved digest.
 Repeat with changed arguments and require a KubePQC rejection. Dry-running
 a Deployment alone does not exercise Pod admission. Controllers can accept
 the Deployment and then fail with `FailedCreate` on the ReplicaSet. Check
-`kubectl_minikube -n pqc-enforced get events --field-selector reason=FailedCreate`.
+`kubectl -n pqc-enforced get events --field-selector reason=FailedCreate`.
 
 Pods already running keep their configuration. Replace them in a controlled
 rollout, confirm the expected endpoints and repeat the live audit. To roll

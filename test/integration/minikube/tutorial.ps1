@@ -2,7 +2,7 @@
 using namespace System.Security.Cryptography
 using namespace System.Security.Cryptography.X509Certificates
 
-# Integration lab only. See docs/tutorial.md for the evidence and its limits.
+# Integration lab only. See test/integration/minikube/tutorial.md.
 [CmdletBinding()]
 param(
     [ValidateSet('Deploy', 'Remediate', 'Cleanup', 'Run')]

@@ -3,18 +3,19 @@
 Open `docs/index.html` from a local checkout to read the guides offline.
 Keep the `docs` folder together so the images, fonts and other files load.
 JavaScript adds search, shell tabs and copy buttons. With JavaScript disabled,
-the same guides and both sets of commands appear in one continuous document.
+the same guides and commands appear in one continuous document.
 External links still need an internet connection.
 
 ## Edit the site
 
-- Update [Platform setup](../docs/platforms.md) for operating system
-  prerequisites and package commands.
-- Update [the operator guide](../docs/operator-guide.md) for installation,
-  the dashboard tour, remediation, Helm values and troubleshooting.
+- Update [the operator guide](../docs/operator-guide.md) for the published
+  Artifact Hub installation, first scan, proxy settings and Helm reference.
+  Check the published chart and image before changing the version pin.
   Keep its `##` headings in sync with `PAGES` in [build.py](build.py).
-- Edit [the tutorial](../docs/tutorial.md) and the other Markdown guides in
-  [docs](../docs/) directly. For shell tabs, place a fenced `bash` block
+- Edit [the tutorial](../docs/tutorial.md) and the other public guides in
+  [docs](../docs/) directly. Keep cluster-specific labs in
+  [integration tests](../test/integration/minikube/README.md).
+  For shell tabs, place a fenced `bash` block
   immediately before its `powershell` equivalent.
 - Change the overview and shared layout in [layout.html](layout.html),
   navigation in [build.py](build.py) and icons in [icons.py](icons.py).

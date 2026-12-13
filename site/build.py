@@ -20,19 +20,21 @@ GUIDE = "operator-guide.md"
 # The optional last column selects a section of the operator guide.
 PAGES = {
     "overview": ("Overview", "home", "", ""),
-    "platforms": ("Platform setup", "monitor", "platforms.md", ""),
-    "installation": ("Installation", "download", GUIDE, "Install the local Helm chart"),
-    "dashboard": ("Dashboard tour", "dashboard", GUIDE, "Read a scan"),
-    "tutorial": ("Hands-on tutorial", "terminal", "tutorial.md", ""),
-    "remediation": ("Remediation", "shield", GUIDE, "Remediate and enforce hybrid TLS"),
+    "installation": ("Install with Helm", "download", GUIDE, "Install with Helm"),
+    "dashboard": ("Read your first scan", "dashboard", GUIDE, "Read a scan"),
+    "tutorial": ("Compare TLS findings", "terminal", "tutorial.md", ""),
+    "remediation": ("Disable TLS fallback", "shield", GUIDE, "Remediate and enforce hybrid TLS"),
+    "helm-values": ("Helm values", "sliders", GUIDE, "Helm values"),
+    "troubleshooting": ("Troubleshooting", "help", GUIDE, "Operate and troubleshoot"),
+    "release": ("Install 0.1.1", "download", GUIDE, "Install version 0.1.1"),
+    "platforms": ("Tool setup", "monitor", "platforms.md", ""),
+    "preview": ("Dashboard preview", "dashboard", GUIDE, "Development dashboard preview"),
     "policies": ("Namespace policies", "lock", "namespace-enforcement.md", ""),
     "meshes": ("Service meshes", "mesh", "service-mesh.md", ""),
     "history": ("Scan history", "history", "storage.md", ""),
-    "helm-values": ("Helm values", "sliders", GUIDE, "Helm values"),
     "evidence": ("Evidence model", "layers", "evidence-model.md", ""),
-    "troubleshooting": ("Troubleshooting", "help", GUIDE, "Operate and troubleshoot"),
 }
-GROUPS = {"overview": "Getting started", "remediation": "Guides", "helm-values": "Reference"}
+GROUPS = {"overview": "Getting started", "remediation": "Guides", "preview": "Development reference"}
 md = mistune.create_markdown(escape=True, plugins=["table"])
 
 

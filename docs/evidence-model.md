@@ -1,8 +1,8 @@
 # Cryptographic evidence model
 
-Use the [operator guide](operator-guide.md#read-a-scan) for a dashboard
-walkthrough and [the lab](tutorial.md) for reproducible examples. This page
-describes the JSON returned by the scanner.
+Use the [operator guide](operator-guide.md#development-dashboard-preview) for a dashboard
+walkthrough and [the comparison](tutorial.md) for sample results. This page
+describes the JSON returned by the development scanner.
 
 KubePQC separates endpoint capability evidence from certificate trust evidence.
 Reports carry `schemaVersion` and `evidenceVersion`. The normalized evidence

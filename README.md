@@ -2,54 +2,40 @@
 
 <!-- release-version: 0.2.0-dev -->
 
-KubePQC inventories Kubernetes TLS endpoints and certificate material for
-platform engineers. It answers three questions per finding. Which algorithm
-was found? What was actually verified? What needs attention?
+KubePQC runs inside Kubernetes and tests TLS connections to Services and
+Ingress hosts. It shows which endpoints support hybrid key exchange and
+which still accept classical TLS 1.3 or TLS 1.2 clients.
 
-**Development branch.** Build this checkout locally. Published 0.1.x images
-do not contain the React console, the new flags or the PostgreSQL history API.
+## Get your first scan
 
-| Start here | What you will learn |
-| --- | --- |
-| [Platform setup](docs/platforms.md) | Prepare Ubuntu, Debian, other Linux distributions, macOS, a Unix-hosted VM or Windows. |
-| [Operator guide](docs/operator-guide.md) | Install with Helm, choose [chart values](docs/operator-guide.md#helm-values), read a scan and fix a TLS finding. |
-| [Optional Minikube tutorial](docs/tutorial.md) | Compare classical, mixed and hybrid-only Services, remediate them and verify the next scan. |
-| [Istio and Linkerd](docs/service-mesh.md) | Distinguish sidecar enrollment from a measured proxy-to-proxy handshake. |
-| [Namespace policies](docs/namespace-enforcement.md) | Audit endpoints, restrict Pod admission and test rejection in a dedicated namespace. |
+1. [Preview the two-command Helm install](docs/operator-guide.md#install-with-helm)
+   on macOS, Linux or Windows. The same commands work on an existing cluster
+   without a source checkout or local build.
+2. [Open the dashboard](docs/operator-guide.md#read-a-scan) and search for
+   a Service. **Hybrid ready** means a hybrid connection works and classical
+   fallback is still possible.
+3. [Disable fallback on Traefik, HAProxy or NGINX](docs/operator-guide.md#remediate-and-enforce-hybrid-tls)
+   and verify both rejection and successful hybrid connections.
 
-Use Bash on Linux and macOS or PowerShell on Windows for installation
-and the three-Service tutorial. Open `docs/index.html` in a browser to
-read the guides offline.
-See [Maintain the documentation site](site/README.md) to update the guides or enable GitHub Pages.
+The two-command install requires the upcoming 0.2.0 release. To install today,
+follow the [0.1.1 instructions](docs/operator-guide.md#install-version-011).
+The [published chart](https://artifacthub.io/packages/helm/kubepqc/kubepqc/0.1.1)
+defaults to cluster-wide access. The guide scopes 0.1.1 to one namespace,
+where it still needs permission to list all Secrets. Keep the dashboard
+private. It has no built-in authentication.
 
-## Investigate a namespace
+[Compare example findings](docs/tutorial.md) without a cluster or open
+`docs/index.html` to read the guides offline.
 
-1. Open **Scan details**. Check the scan scope, API failures and number of
-   assessed TLS paths. A complete TLS sample can still miss a denied API.
-2. Choose a namespace. Counts, algorithm evidence and hybrid readiness follow
-   the selection. A Service with several ports can have several findings.
-3. Filter by kind, algorithm, evidence status or TLS posture. Select **Needs
-   action** for follow-up work. Open a row to inspect the negotiated group,
-   the restricted offer, certificate identifiers, signatures and trust.
-4. Use **Latest scan** to inspect saved snapshots when history is enabled.
-   **Export JSON** downloads the entire selected snapshot, including rows
-   hidden by filters. Protect exported inventory like cluster metadata.
-5. The theme button switches between light and dark. Only this preference
-   persists in the browser.
+## Development reference
 
-| Finding | How to interpret it |
-| --- | --- |
-| Validated | The inspection handshake selected ML-KEM or one specific certificate signature was verified. Read the check and its location. |
-| Discovered | An algorithm identifier, accepted restricted offer or imported mesh sample contains PQC evidence. |
-| Invalid | A supplied signature failed its matching verification check. |
-| Not observed | The checks found no recognized PQC evidence in the assessed material. |
-| Unknown | Evidence is insufficient. Check the error category and retry. |
-| Inventory only | Configuration or reachability metadata. No conclusion about TLS use. |
+The rest of this README describes `main`. The new console, history API,
+admission settings and updated permissions are features of the development
+build. See [chart values](docs/operator-guide.md#helm-values) and
+[site maintenance](site/README.md).
 
-**Needs action is independent.** For example, a valid ML-DSA signature
-can coexist with an expired certificate. A validated check never certifies
-an entire resource, production traffic or a FIPS 140-3 module. See the
-[evidence contract](docs/evidence-model.md) and [NIST boundaries](docs/nist-alignment.md).
+See the [development dashboard tour](docs/operator-guide.md#development-dashboard-preview)
+to check coverage, interpret findings and investigate a namespace.
 
 ## Scope
 
@@ -65,8 +51,8 @@ an entire resource, production traffic or a FIPS 140-3 module. See the
 - Gateway API v1 TLS/HTTPS listeners, cert-manager Certificates and Istio or
   Linkerd sidecars provide configuration evidence. Optional EndpointSlice TCP
   checks report open advertised ports. The scanner needs no node mounts, Pod
-  exec or packet capture. The separate [mesh lab](docs/service-mesh.md)
-  supplies route evidence for CLI or dashboard import.
+  exec or packet capture. See [mesh route evidence](docs/service-mesh.md)
+  for CLI or dashboard import.
 - One active sample does not cover every load-balanced backend. This is a
   TLS/PKI scanner. Cryptography inside arbitrary application code, images,
   databases and node filesystems remains outside its visibility.
@@ -98,20 +84,14 @@ namespaces with Secret inventory enabled. Restrict its scope explicitly.
 
 ## Helm and PostgreSQL
 
-Follow the [installation steps](docs/operator-guide.md#install-the-local-helm-chart)
-to build, load and run the matching scanner image. The [local chart](charts/kubepqc/README.md)
-defaults to its release namespace,
+The [development chart](charts/kubepqc/README.md) defaults to its release namespace,
 read-only discovery, a private ClusterIP, inbound NetworkPolicy and
 in-memory storage. NetworkPolicy requires support from your CNI. **There is
 no built-in authentication.** Use port-forwarding or an authenticated reverse
 proxy. A filter is never an authorization boundary.
 
-For cluster-wide discovery with a persistent history, use
-[examples/cluster-history.yaml](examples/cluster-history.yaml) with the local
-chart. Create its referenced Secret through your secret manager first.
-This local example explicitly trusts the mounted Minikube CA on all TLS probes.
-The default chart uses system roots. Restart after a CA rotation.
-The chart disables Secret inventory by default. Live TLS probes remain available.
+The development chart uses system roots and disables Secret inventory by default.
+Live TLS probes remain available.
 To include certificates from selected namespaces only, set
 `scanner.includeSecrets` to `true` and `scanner.secretNamespaces` to `[payments, edge]`
 in the cluster-wide profile. Kubernetes allows reading **all Secrets** in
@@ -143,7 +123,7 @@ exchange during each handshake. Review
 [architecture](ARCHITECTURE.md), [review](docs/review.md) and
 [roadmap](ROADMAP.md) before rollout.
 
-For integration, follow the [Minikube-only instructions](test/integration/minikube/README.md)
+For integration, follow the [isolated test instructions](test/integration/minikube/README.md)
 and [repository rules](AGENTS.md). `docker build --target demo -t kubepqc:hybrid-demo .`
 builds the separate TLS fixture. The default runtime contains only the scanner.
 

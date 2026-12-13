@@ -17,7 +17,7 @@ privileges and ambiguous findings before the Kubernetes workflow is reliable.
   with TLS Secret inventory in a named subset of namespaces. Secret access,
   TCP endpoint inventory, policy status writes and durable storage are opt-in.
 - Istio and Linkerd sidecar inventory and a separate [Minikube route
-  test](docs/service-mesh.md). A sample covers one path.
+  test](test/integration/minikube/mesh.md). A sample covers one path.
 - [Namespace policies](docs/namespace-enforcement.md) for audit status and
   optional admission of reviewed single-container TLS server profiles.
 
