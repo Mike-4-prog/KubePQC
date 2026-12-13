@@ -195,13 +195,13 @@ function labPreview() {
   const strict = samples.find(([name]) => name === 'strict')
   if (!strict || samples.length !== 3) return
   const box = element('section', '', 'lab')
-  box.setAttribute('aria-label', 'Example lab results')
+  box.setAttribute('aria-label', 'Sample scan results')
   const head = element('div', '', 'preview-head')
   const tabs = element('div', '', 'switch')
   const before = button('Before fix', () => show(false))
   const after = button('After fix', () => show(true))
   tabs.append(before, after)
-  head.append(element('strong', 'Example lab results'), tabs)
+  head.append(element('strong', 'Sample scan results'), tabs)
   const report = element('div')
   report.setAttribute('aria-live', 'polite')
   function show(fixed) {
@@ -245,7 +245,7 @@ async function copyBlock(box) {
     announce('Text selected. Use Ctrl+C or ⌘C to copy.')
   }
 }
-const names = {bash:'Bash',powershell:'PowerShell', yaml:'YAML',go:'Go',sh:'Shell',text:'Text'}
+const names = {bash:'Bash',powershell:'PowerShell', yaml:'YAML',json:'JSON',nginx:'NGINX',go:'Go',sh:'Shell',text:'Text'}
 function selectShell(lang) {
   for (const box of all('.paired')) {
     for (const code of all('pre', box)) code.hidden = code.dataset.lang !== lang
@@ -296,7 +296,7 @@ for (const dlg of [viewer, search]) {
 for (const tab of all('[data-preview]')) {
   tab.onclick = () => {
     const finding = tab.dataset.preview === 'finding'
-    const img = $(finding ? '#dashboard img[src$="finding.png"]' : '#dashboard img[src$="dashboard.png"]')
+    const img = $(finding ? '#preview img[src$="finding.png"]' : '#preview img[src$="dashboard.png"]')
     $('.preview .zoom').href = img.src
     $('.preview img').src = img.src
     $('.preview img').alt = img.alt

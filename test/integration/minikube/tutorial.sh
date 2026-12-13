@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Isolated Minikube integration lab. See docs/tutorial.md for the evidence and its limits.
+# Isolated Minikube integration lab. See test/integration/minikube/tutorial.md.
 set +x
 set -euo pipefail
 export LC_ALL=C

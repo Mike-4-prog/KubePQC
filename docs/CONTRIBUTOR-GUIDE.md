@@ -36,7 +36,7 @@ optional and is restricted to the `minikube` context; follow
 | `internal/mesh` | Sidecar detection, bounded route import and TLS group mapping. |
 | `charts/kubepqc` | Helm installation, security context, RBAC, audit CRD and optional admission policies. |
 | `docs` | Evidence semantics, architecture decisions, publishing, and contributor guidance. |
-| `test/integration/minikube` | [Certificate fixtures](../test/integration/minikube/README.md), [mesh validation](service-mesh.md) and [TLS tutorial](tutorial.md). |
+| `test/integration/minikube` | [Certificate fixtures](../test/integration/minikube/README.md), [mesh validation](../test/integration/minikube/mesh.md) and [TLS tutorial](../test/integration/minikube/tutorial.md). |
 
 ## Design guardrails
 

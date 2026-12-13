@@ -1,5 +1,7 @@
 # PostgreSQL scan history
 
+**Development preview.** Chart 0.2.0 supports the documented history options.
+
 The dashboard keeps only the latest report in memory unless you opt in to
 PostgreSQL. CLI reports do not write to the database. The database receives
 the same JSON exposed by `GET /api/report`, including scan issues, versions,
@@ -24,7 +26,7 @@ filters and the database scope are **not access controls**.
 
 ## Set up a local database with Helm
 
-Start with the [local chart instructions](../charts/kubepqc/README.md).
+Start with the [development chart reference](../charts/kubepqc/README.md).
 Provision an Opaque Secret through your secret manager in the release
 namespace before enabling history. Use two different high-entropy values.
 

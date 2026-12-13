@@ -1,5 +1,5 @@
 #requires -Version 7.4
-# Integration only. Install one mesh first, see docs/service-mesh.md.
+# Integration only. Install one mesh first, see test/integration/minikube/mesh.md.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('istio','linkerd')][string]$Mesh,

@@ -68,7 +68,7 @@ function useReport(scanId) {
 function Sidebar({ rows, scoped, names, view, setView, namespace, setNamespace, showGuide, close, standalone }) {
   const [search, setSearch] = useState('')
   return <aside>
-    <div className="brand"><img src="/kubepqc.png" alt="" />KubePQC<IconButton label="Close menu" icon={X} onClick={close} /></div>
+    <div className="brand"><img src="/mark.svg" alt="" />KubePQC<IconButton label="Close menu" icon={X} onClick={close} /></div>
     <nav aria-label="Inventory views">
       <h3>Inventory</h3>
       {views.map(([key,label,Icon]) => <button key={key} aria-current={key === view ? 'page' : undefined}

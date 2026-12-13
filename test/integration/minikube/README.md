@@ -6,14 +6,14 @@ is a separate action that can change cluster-wide behavior.
 
 | Test | What it exercises |
 | --- | --- |
-| [TLS tutorial](../../../docs/tutorial.md) | Three real Services, Helm installation, KEX audit before and after remediation. |
-| [Istio and Linkerd](../../../docs/service-mesh.md) | One client, one HTTP server, proxy mTLS, selected group and unmeshed control per run. |
-| [Namespace admission](../../../docs/namespace-enforcement.md) | Server-side Pod admission and isolation of a second namespace. |
+| [TLS tutorial](tutorial.md) | Three real Services, Helm installation, KEX audit before and after remediation. |
+| [Istio and Linkerd](mesh.md) | One client, one HTTP server, proxy mTLS, selected group and unmeshed control per run. |
+| [Namespace admission](#namespace-admission) | Server-side Pod admission and isolation of a second namespace. |
 | [Certificate inventory](#certificate-inventory) | Seven public certificate fixtures, including an invalid signature. |
 
 ## TLS tutorial
 
-See [Platform setup](../../../docs/platforms.md) for dependencies. Use just
+See [Platform setup](platforms.md) for dependencies. Use just
 one of these commands from the repository root for the automated run.
 This builds the demo and scanner images, tests three HTTPS Services,
 remediates two and cleans up its own namespace.
@@ -30,7 +30,7 @@ Windows with PowerShell 7.4+
 ./test/integration/minikube/tutorial.ps1 -Action Run -Build
 ```
 
-For a manual walkthrough, use the [step-by-step lab](../../../docs/tutorial.md).
+For a manual walkthrough, use the [step-by-step lab](tutorial.md).
 It keeps the namespace available so you can inspect both reports on port 18081.
 
 ## Certificate inventory
@@ -107,3 +107,24 @@ is forwarding. Keep the terminal open. Ctrl+C closes only the tunnel.
 After the target Pod is replaced, run the command again. If port 18080
 is busy, replace `18080:8080` with `18081:8080` in Bash or add `-Port 18081`
 in PowerShell, then open the matching URL. No login page is built in.
+
+## Namespace admission
+
+From the repository root, use Bash with kubectl, Helm and a disposable
+Minikube cluster running Kubernetes 1.30 or newer with
+[ValidatingAdmissionPolicy](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)
+enabled. The script checks the context before every cluster operation.
+
+```bash
+bash charts/kubepqc/tests/admission-minikube.sh
+```
+
+The script creates two temporary namespaces, one cluster-scoped policy and
+one binding. It uses server-side dry runs with **fictitious digests** so no
+image or TLS Secret is required. Expect both approved versions to pass.
+Changing the arguments, entrypoint, environment, lifecycle, exec probe, image,
+Secret or service links must fail. Classical arguments must still pass in
+the control namespace. The script cleans up its own resources on exit.
+This tests the API server's decisions. See the [namespace policy guide](../../../docs/namespace-enforcement.md).
+For actual handshake and remediation
+tests, use the [TLS tutorial](tutorial.md) in its own namespace.

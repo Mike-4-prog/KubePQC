@@ -17,35 +17,19 @@ hybrid ML-KEM key-exchange group. It is not evidence that ordinary
 client traffic negotiated hybrid KEX, nor that the certificate uses
 post-quantum authentication.
 
-## Local installation
+## Install with Helm
 
-Follow the [operator guide](../../docs/operator-guide.md) for a complete
-Minikube walkthrough, [all values](../../docs/operator-guide.md#helm-values),
-diagnostics and upgrade instructions. Try the [optional lab](../../docs/tutorial.md)
-to compare findings before and after remediation.
+Follow the [Artifact Hub quickstart](https://github.com/jasperjumelet/kubepqc/blob/main/docs/operator-guide.md#install-with-helm)
+for the published chart. It includes namespace permissions, the Helm
+command and the first scan on macOS, Linux and Windows.
+Use the [proxy guide](https://github.com/jasperjumelet/kubepqc/blob/main/docs/operator-guide.md#remediate-and-enforce-hybrid-tls)
+to disable classical fallback.
 
-Use the local chart with an image built from this checkout and loaded into
-Minikube as `kubepqc:local-0.2.0-dev`. Older published images lack the new scanner flags,
-history API and readiness probe. This chart defaults to **one namespace**.
-On upgrades, explicitly set `rbac.clusterWide=true` to retain all-namespace
-discovery. Review permissions before enabling Secret inventory cluster-wide.
+## Development chart
 
-Use Helm 3.8 or newer. For every Minikube operation, stop unless the current
-context is exactly `minikube`. Commands below run from the repository root.
-
-```sh
-test "$(kubectl config current-context)" = minikube || exit 1
-helm --kube-context minikube install kubepqc ./charts/kubepqc \
-  --namespace kubepqc-system --create-namespace \
-  --set image.repository=kubepqc,image.tag=local-0.2.0-dev,image.pullPolicy=Never \
-  --skip-crds --wait
-```
-
-For cluster-wide scans with minimal access, add
-`--set rbac.clusterWide=true,scanner.includeSecrets=false`. Enable Secrets
-only after reviewing the implications below. For a single existing namespace,
-set `scanner.namespace`. Helm creates the Role and RoleBinding there, with the
-ServiceAccount in the release namespace.
+The settings below apply to this checkout and its matching scanner image.
+This chart defaults to **one namespace** with Secret inventory disabled.
+Review RBAC before enabling broader discovery.
 
 ## Common settings
 
@@ -120,7 +104,7 @@ The scanner requests TLS Secrets with a type selector, but Kubernetes
 credentials if the release namespace is in scope. Keep inventory disabled
 where that access is inappropriate. The database pod mounts no API token.
 The supplied audit CRD is a cluster-wide definition for namespaced policies.
-The example skips its installation. Omit `--skip-crds` on a fresh install
+Omit `--skip-crds` on a fresh install
 when the installer should create that definition. For an existing release,
 install or update it separately before enabling `rbac.updatePolicyStatus`.
 
@@ -135,7 +119,7 @@ audit CRD and excludes sidecar-injected Pods in the selected namespaces.
 Provision an Opaque Secret named `kubepqc-db` in the release namespace using
 your secret manager. For the bundled database supply two distinct random
 keys, `postgres-password` for initialization and `password` for the application.
-Add these values to the local install command using a values file.
+Add these settings to the release values file.
 
 ```yaml
 history:
@@ -153,15 +137,7 @@ rotation, backups and recovery.
 
 ## Dashboard and metrics
 
-Keep the dashboard private by using a local port-forward:
-
-```sh
-test "$(kubectl config current-context)" = minikube || exit 1
-kubectl --context=minikube -n kubepqc-system port-forward \
-  service/kubepqc-kubepqc 8080:8080
-```
-
-Open `http://localhost:8080`. The application also serves `/api/report`,
+Use a loopback-only port-forward to the release Service on port 8080. The application also serves `/api/report`,
 `/api/history`, `/api/history/{id}`, `/metrics`, `/readyz` and `/healthz`.
 No authentication is built in. Keep it private or use an authenticated proxy.
 Review all policies selecting these pods because ingress grants are additive.

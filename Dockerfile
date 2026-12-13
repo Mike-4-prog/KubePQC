@@ -5,6 +5,7 @@ COPY web/package*.json ./
 RUN npm ci --ignore-scripts
 COPY web/build.mjs ./
 COPY web/src ./src
+COPY docs/assets/mark.svg /src/docs/assets/mark.svg
 RUN npm run build
 
 FROM golang:1.27-bookworm AS build

@@ -1,7 +1,7 @@
 # Publishing the Helm chart
 
-This page is for maintainers. To install the development build, follow the
-[operator guide](operator-guide.md). Published charts use OCI in GitHub
+This page is for maintainers. To install the published release, follow the
+[operator guide](operator-guide.md#install-version-011). Published charts use OCI in GitHub
 Container Registry. A consumer needs the image and chart from the same
 release.
 
@@ -56,10 +56,9 @@ helm show values oci://ghcr.io/jasperjumelet/charts/kubepqc --version "$version"
 
 Check the published defaults, including scope, Secret permissions and
 disabled-by-default admission. Rehearse a Minikube installation using the
-[repository guard](../AGENTS.md). For that check substitute the OCI chart
-reference and explicit `--version` for the local chart in the
-[walkthrough](operator-guide.md#install-the-local-helm-chart), and omit
-the local `image` overrides. Publish release notes with upgrade steps,
+[repository guard](../AGENTS.md). Test the [installation](operator-guide.md#install-with-helm)
+with the candidate version and explicit Minikube context flags. Update
+the guide's version pin, RBAC steps and dashboard examples once published. Publish release notes with upgrade steps,
 RBAC changes, CRD migration guidance and known limitations. Verify the
 [Artifact Hub listing](https://artifacthub.io/packages/helm/kubepqc/kubepqc)
 once indexed.
