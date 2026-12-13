@@ -19,7 +19,7 @@ post-quantum authentication.
 
 ## Install with Helm
 
-Follow the [Artifact Hub quickstart](https://github.com/jasperjumelet/kubepqc/blob/main/docs/operator-guide.md#install-version-011)
+Follow the [Artifact Hub quickstart](https://github.com/jasperjumelet/kubepqc/blob/main/docs/operator-guide.md#install-with-helm)
 for the published chart. It includes namespace permissions, the Helm
 command and the first scan on macOS, Linux and Windows.
 Use the [proxy guide](https://github.com/jasperjumelet/kubepqc/blob/main/docs/operator-guide.md#remediate-and-enforce-hybrid-tls)
@@ -28,10 +28,8 @@ to disable classical fallback.
 ## Development chart
 
 The settings below apply to this checkout and its matching scanner image.
-Version 0.1.1 has [different defaults](https://github.com/jasperjumelet/kubepqc/blob/v0.1.1/charts/kubepqc/values.yaml),
-including cluster-wide access and mandatory Secret discovery. This chart
-defaults to **one namespace** with Secret inventory disabled. Review RBAC
-before enabling broader discovery.
+This chart defaults to **one namespace** with Secret inventory disabled.
+Review RBAC before enabling broader discovery.
 
 ## Common settings
 

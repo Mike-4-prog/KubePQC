@@ -26,7 +26,6 @@ PAGES = {
     "remediation": ("Disable TLS fallback", "shield", GUIDE, "Remediate and enforce hybrid TLS"),
     "helm-values": ("Helm values", "sliders", GUIDE, "Helm values"),
     "troubleshooting": ("Troubleshooting", "help", GUIDE, "Operate and troubleshoot"),
-    "release": ("Install 0.1.1", "download", GUIDE, "Install version 0.1.1"),
     "platforms": ("Tool setup", "monitor", "platforms.md", ""),
     "preview": ("Dashboard preview", "dashboard", GUIDE, "Development dashboard preview"),
     "policies": ("Namespace policies", "lock", "namespace-enforcement.md", ""),

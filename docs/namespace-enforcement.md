@@ -1,7 +1,7 @@
 # Require hybrid TLS in a namespace
 
 **Development chart only.** These settings require the matching chart and
-scanner from this checkout. For 0.1.1, [configure the TLS listener](operator-guide.md#remediate-and-enforce-hybrid-tls).
+scanner from this checkout. For the standard installation, [configure the TLS listener](operator-guide.md#remediate-and-enforce-hybrid-tls).
 
 Use three controls together. The **server** rejects classical clients during
 the handshake. **Pod admission** limits new workloads in a dedicated namespace

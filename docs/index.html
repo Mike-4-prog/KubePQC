@@ -37,7 +37,6 @@
 <a href="#remediation"><svg class="icon shield" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c2 2 5.5 3.3 8 3.6V12c0 5-4 8.3-8 10-4-1.7-8-5-8-10V5.6C6.5 5.3 10 4 12 2Zm-3.5 10 2.4 2.4 4.8-5"/></svg>Disable TLS fallback</a>
 <a href="#helm-values"><svg class="icon sliders" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h4m4 0h8M8 4h4v4H8zM4 12h10m4 0h2m-6-2h4v4h-4zM4 18h2m4 0h10m-14-2h4v4H6z"/></svg>Helm values</a>
 <a href="#troubleshooting"><svg class="icon help" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9.1 9a3 3 0 1 1 4.2 2.65Q12 12.3 12 14m0 3h.01"/></svg>Troubleshooting</a>
-<a href="#release"><svg class="icon download" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Install 0.1.1</a>
 <a href="#platforms"><svg class="icon monitor" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3.5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2ZM12 17.5v3M8 20.5h8"/></svg>Tool setup</a>
 <h2>Development reference</h2>
 <a href="#preview"><svg class="icon dashboard" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h7v9H3zM14 4h7v5h-7zM14 13h7v7h-7zM3 17h7v3H3z"/></svg>Dashboard preview</a>
@@ -94,10 +93,8 @@
       <article class="guide" id="installation" data-title="Install with Helm">
 <div class="reading">
 <div class="eyebrow"><svg class="icon download" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg> Getting started</div><h1>Install with Helm</h1>
-<p><strong>Release preview.</strong> These two commands require the 0.2.0 chart and image,
-which have yet to be published. To install today, follow the
-<a href="#release">Artifact Hub 0.1.1 instructions</a>. That version requires
-manual permissions for a single namespace.</p>
+<p>Install chart version <code>0.2.0</code> from Artifact Hub. The chart creates the
+namespace-scoped permissions required for the scan.</p>
 <h2 id="installation-1-install-in-one-namespace">1. Install in one namespace</h2>
 <p>Use <a href="#platforms">Helm and kubectl</a> on macOS, Linux or Windows with your
 intended cluster selected. Replace <code>default</code> with an existing namespace
@@ -122,8 +119,8 @@ Ctrl+C stops forwarding. The scanner keeps running.</p>
 <article class="guide" id="dashboard" data-title="Read your first scan">
 <div class="reading">
 <div class="eyebrow"><svg class="icon dashboard" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h7v9H3zM14 4h7v5h-7zM14 13h7v7h-7zM3 17h7v3H3z"/></svg> Getting started</div><h1>Read your first scan</h1>
-<p>For the two-command preview, see the <a href="#preview">dashboard tour</a>.</p>
-<h2 id="dashboard-find-an-endpoint-in-011">Find an endpoint in 0.1.1</h2>
+<p>For the first scan, see the <a href="#preview">dashboard tour</a>.</p>
+<h2 id="dashboard-find-an-endpoint">Find an endpoint</h2>
 <p>On <strong>Overview</strong>, select <strong>All statuses</strong> and search for your Service or
 Ingress hostname. Check the target and port. The <strong>Trust</strong> column concerns
 the certificate. <strong>Evidence</strong> describes the handshake checks. Select
@@ -160,12 +157,12 @@ connected, even though the TLS 1.2 test failed. The next step is to
 </tr>
 </tbody>
 </table></div>
-<p>A missing field is inconclusive. In 0.1.1 even a timeout can produce
-<code>false</code>. Confirm explicit rejection before relying on <strong>Hybrid required</strong>.
+<p>A missing field is inconclusive. Confirm explicit rejection before relying on
+<strong>Hybrid required</strong>.
 <a href="#tutorial">Compare three sample results</a> to see the difference.</p>
 
 <nav class="pager" aria-label="Previous and next"><a href="#installation"><svg class="icon back" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Install with Helm</a><a href="#tutorial">Compare TLS findings <svg class="icon arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></nav>
-</div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#dashboard-find-an-endpoint-in-011">Find an endpoint in 0.1.1</a></nav></article>
+</div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#dashboard-find-an-endpoint">Find an endpoint</a></nav></article>
 <article class="guide" id="tutorial" data-title="Compare TLS findings">
 <div class="reading">
 <div class="eyebrow"><svg class="icon terminal" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3zM7 9l3 3-3 3m6 0h4"/></svg> Getting started</div><h1>Compare TLS findings</h1>
@@ -323,28 +320,28 @@ cover the offers tested. Certificate signatures and trust remain separate.</p>
 <article class="guide" id="helm-values" data-title="Helm values">
 <div class="reading">
 <div class="eyebrow"><svg class="icon sliders" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h4m4 0h8M8 4h4v4H8zM4 12h10m4 0h2m-6-2h4v4h-4zM4 18h2m4 0h10m-14-2h4v4H6z"/></svg> Guides</div><h1>Helm values</h1>
-<p>Check the <a href="https://github.com/jasperjumelet/kubepqc/blob/v0.1.1/charts/kubepqc/values.yaml">published values</a>
-for the version you installed. This command prints the 0.1.1 defaults.</p>
-<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>show<span class="w"> </span>values<span class="w"> </span>oci://ghcr.io/jasperjumelet/charts/kubepqc<span class="w"> </span>--version<span class="w"> </span><span class="m">0</span>.1.1</code></pre></div>
-<h2 id="helm-values-artifact-hub-011">Artifact Hub 0.1.1</h2>
+<p>Check the values for the version you installed. This command prints the
+0.2.0 defaults.</p>
+<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>show<span class="w"> </span>values<span class="w"> </span>oci://ghcr.io/jasperjumelet/charts/kubepqc<span class="w"> </span>--version<span class="w"> </span><span class="m">0</span>.2.0</code></pre></div>
+<h2 id="helm-values-chart-020">Chart 0.2.0</h2>
 <div class="table-scroll" tabindex="0"><table>
 <thead>
 <tr>
 <th>Key</th>
 <th>Chart default</th>
-<th>Scoped 0.1.1 install</th>
+<th>First install</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>scanner.namespace</code></td>
-<td>All namespaces</td>
+<td>Empty, uses the release namespace</td>
 <td><code>default</code></td>
 </tr>
 <tr>
 <td><code>rbac.clusterWide</code></td>
-<td><code>true</code></td>
-<td><code>false</code> with a separate Role and RoleBinding</td>
+<td><code>false</code></td>
+<td><code>false</code></td>
 </tr>
 <tr>
 <td><code>scanner.scanInterval</code></td>
@@ -365,8 +362,8 @@ for the version you installed. This command prints the 0.1.1 defaults.</p>
 </table></div>
 <h2 id="helm-values-development-chart-only">Development chart only</h2>
 <p>The following tables describe the <a href="https://github.com/jasperjumelet/KubePQC/blob/main/charts/kubepqc/values.yaml">development chart</a>.
-Its default scope and Secret access differ from 0.1.1. Use a matching
-scanner image. Keep credentials and private keys out of Helm values.</p>
+Use the matching scanner image. Keep credentials and private keys out of Helm
+values.</p>
 <h2 id="helm-values-image-identity-and-scope">Image, identity and scope</h2>
 <div class="table-scroll" tabindex="0"><table>
 <thead>
@@ -640,86 +637,35 @@ for an equivalent limited scan.</p>
 </table></div>
 
 <nav class="pager" aria-label="Previous and next"><a href="#remediation"><svg class="icon back" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Disable TLS fallback</a><a href="#troubleshooting">Troubleshooting <svg class="icon arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></nav>
-</div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#helm-values-artifact-hub-011">Artifact Hub 0.1.1</a><a href="#helm-values-development-chart-only">Development chart only</a><a href="#helm-values-image-identity-and-scope">Image, identity and scope</a><a href="#helm-values-probing-and-admission">Probing and admission</a><a href="#helm-values-network-placement-and-storage">Network, placement and storage</a></nav></article>
+</div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#helm-values-chart-020">Chart 0.2.0</a><a href="#helm-values-development-chart-only">Development chart only</a><a href="#helm-values-image-identity-and-scope">Image, identity and scope</a><a href="#helm-values-probing-and-admission">Probing and admission</a><a href="#helm-values-network-placement-and-storage">Network, placement and storage</a></nav></article>
 <article class="guide" id="troubleshooting" data-title="Troubleshooting">
 <div class="reading">
 <div class="eyebrow"><svg class="icon help" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9.1 9a3 3 0 1 1 4.2 2.65Q12 12.3 12 14m0 3h.01"/></svg> Guides</div><h1>Troubleshooting</h1>
 <h2 id="troubleshooting-check-the-release">Check the release</h2>
-<p>These commands use the 0.1.1 example namespace. For the preview, replace
-<code>kubepqc-system</code> with your chosen namespace throughout.</p>
-<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>status<span class="w"> </span>scan<span class="w"> </span>-n<span class="w"> </span>kubepqc-system
-kubectl<span class="w"> </span>-n<span class="w"> </span>kubepqc-system<span class="w"> </span>get<span class="w"> </span>pods</code></pre></div>
+<p>These commands use the namespace selected during installation.</p>
+<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>status<span class="w"> </span>scan<span class="w"> </span>-n<span class="w"> </span>default
+kubectl<span class="w"> </span>-n<span class="w"> </span>default<span class="w"> </span>get<span class="w"> </span>pods</code></pre></div>
 <ul>
-<li><strong>Still starting?</strong> Version 0.1.1 completes a scan before serving HTTP.
+<li><strong>Still starting?</strong> The scanner completes a scan before serving HTTP.
 Check image pulls, scheduling and access to the selected namespace.</li>
 <li><strong>No findings?</strong> Look for <code>cluster-discovery</code> errors. Check the RoleBinding,
-Service DNS (<code>cluster.local</code> in 0.1.1), target port and network access.
+Service DNS, target port and network access.
 Failed Service handshakes can be absent from the report.</li>
 <li><strong>Untrusted certificate?</strong> Check the hostname, chain and clock. If needed,
 add the issuing CA using <a href="#helm-values">Helm values</a>.</li>
 <li><strong>Port 8080 busy?</strong> Change the forwarding argument to <code>8081:8080</code>
 and open <a href="http://127.0.0.1:8081/">port 8081</a>.</li>
 </ul>
-<h2 id="troubleshooting-upgrade-or-remove-the-example">Upgrade or remove the example</h2>
+<h2 id="troubleshooting-upgrade-or-remove-the-release">Upgrade or remove the release</h2>
 <p>Keep the original scope and RBAC settings on upgrade. Review the target
 version's defaults and permissions first. Check revisions with
-<code>helm history scan -n kubepqc-system</code>. To restore a known good revision,
-use <code>helm rollback scan 1 -n kubepqc-system --wait</code> with its revision number.</p>
-<p>For the <a href="#installation">two-command preview</a>, stop forwarding with
-Ctrl+C and run <code>helm uninstall scan -n default</code> in the same namespace.
+<code>helm history scan -n default</code>. To restore a known good revision, use
+<code>helm rollback scan 1 -n default --wait</code> with its revision number.</p>
+<p>Stop forwarding with Ctrl+C and run <code>helm uninstall scan -n default</code>.
 Helm removes the scanner's Role and RoleBinding with the release.</p>
 
-<nav class="pager" aria-label="Previous and next"><a href="#helm-values"><svg class="icon back" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Helm values</a><a href="#release">Install 0.1.1 <svg class="icon arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></nav>
-</div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#troubleshooting-check-the-release">Check the release</a><a href="#troubleshooting-upgrade-or-remove-the-example">Upgrade or remove the example</a></nav></article>
-<article class="guide" id="release" data-title="Install 0.1.1">
-<div class="reading">
-<div class="eyebrow"><svg class="icon download" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg> Guides</div><h1>Install 0.1.1</h1>
-<p>Use the <a href="https://artifacthub.io/packages/helm/kubepqc/kubepqc/0.1.1">KubePQC chart on Artifact Hub</a>.
-Helm pulls version <code>0.1.1</code> directly from GitHub Container Registry.
-You need an existing cluster, <a href="https://helm.sh/docs/intro/install/">Helm 3.8+</a>
-and <a href="https://kubernetes.io/docs/tasks/tools/">kubectl</a>. The same commands
-work in macOS and Linux terminals and Windows PowerShell.
-See <a href="#platforms">tool setup</a> if you need either command.</p>
-<h2 id="release-1-choose-a-namespace">1. Choose a namespace</h2>
-<p>Check that the current context is the cluster you intend to scan.</p>
-<div class="commands"><pre data-lang="sh"><code class="language-sh">kubectl<span class="w"> </span>config<span class="w"> </span>current-context</code></pre></div>
-<p>This first install scans <code>default</code>, which usually contains the Kubernetes
-API Service. To scan an application namespace instead, replace <code>default</code>
-throughout the commands. Use a fresh release namespace you control.</p>
-<p><strong>Check access first.</strong> Version 0.1.1 requires permission to list
-<strong>all Secrets</strong> in the scan namespace. It probes Services, Ingress hosts (possibly
-external) and ready EndpointSlice addresses. Use an isolated test cluster
-if that access or traffic is inappropriate. The dashboard has no login.
-Restrict access to port 8080 inside the cluster and keep it off the public internet.</p>
-<h2 id="release-2-install-the-scanner">2. Install the scanner</h2>
-<p>Run each line in order. Stop on any error. The Role grants only <code>list</code> on
-the five resources shown in the scan namespace. The binding connects it to
-the scanner account Helm creates.</p>
-<div class="commands"><pre data-lang="sh"><code class="language-sh">kubectl<span class="w"> </span>create<span class="w"> </span>namespace<span class="w"> </span>kubepqc-system
-kubectl<span class="w"> </span>-n<span class="w"> </span>default<span class="w"> </span>create<span class="w"> </span>role<span class="w"> </span>kubepqc-scan<span class="w"> </span>--verb<span class="o">=</span>list<span class="w"> </span>--resource<span class="o">=</span>secrets,services,pods,ingresses.networking.k8s.io,endpointslices.discovery.k8s.io
-kubectl<span class="w"> </span>-n<span class="w"> </span>default<span class="w"> </span>create<span class="w"> </span>rolebinding<span class="w"> </span>kubepqc-scan<span class="w"> </span>--role<span class="o">=</span>kubepqc-scan<span class="w"> </span>--serviceaccount<span class="o">=</span>kubepqc-system:scan-kubepqc</code></pre></div>
-<p>Install the chart with its cluster-wide permissions disabled. The first
-scan skips the optional policy CRD.</p>
-<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>install<span class="w"> </span>scan<span class="w"> </span>oci://ghcr.io/jasperjumelet/charts/kubepqc<span class="w"> </span>--version<span class="w"> </span><span class="m">0</span>.1.1<span class="w"> </span>-n<span class="w"> </span>kubepqc-system<span class="w"> </span>--set<span class="w"> </span>rbac.clusterWide<span class="o">=</span><span class="nb">false</span><span class="w"> </span>--set<span class="w"> </span>scanner.namespace<span class="o">=</span>default<span class="w"> </span>--skip-crds<span class="w"> </span>--wait</code></pre></div>
-<h2 id="release-3-open-your-first-scan">3. Open your first scan</h2>
-<div class="commands"><pre data-lang="sh"><code class="language-sh">kubectl<span class="w"> </span>-n<span class="w"> </span>kubepqc-system<span class="w"> </span>port-forward<span class="w"> </span>--address<span class="o">=</span><span class="m">127</span>.0.0.1<span class="w"> </span>service/scan-kubepqc<span class="w"> </span><span class="m">8080</span>:8080</code></pre></div>
-<p>Keep the terminal open and visit <a href="http://127.0.0.1:8080/">the dashboard</a>.
-Check <strong>Last scan</strong>, then search for <code>kubernetes.default.svc</code> or your
-Service name. Read <strong>Evidence</strong> to see whether a classical client could
-still connect. <strong>Hybrid ready</strong> means the server accepts hybrid key exchange
-and still allows fallback.</p>
-<p><a href="#dashboard">Read the results</a> or <a href="#troubleshooting">troubleshoot a missing Service</a>.
-Ctrl+C stops forwarding. The scanner keeps running and rescans every five minutes.</p>
-<h2 id="release-remove-version-011">Remove version 0.1.1</h2>
-<p>To remove this release, stop forwarding with
-Ctrl+C. Delete only the RoleBinding and Role you created, using the same
-scan namespace. Helm leaves the release namespace in place.</p>
-<div class="commands"><pre data-lang="sh"><code class="language-sh">kubectl<span class="w"> </span>-n<span class="w"> </span>default<span class="w"> </span>delete<span class="w"> </span>rolebinding<span class="w"> </span>kubepqc-scan
-kubectl<span class="w"> </span>-n<span class="w"> </span>default<span class="w"> </span>delete<span class="w"> </span>role<span class="w"> </span>kubepqc-scan
-helm<span class="w"> </span>uninstall<span class="w"> </span>scan<span class="w"> </span>-n<span class="w"> </span>kubepqc-system</code></pre></div>
-
-<nav class="pager" aria-label="Previous and next"><a href="#troubleshooting"><svg class="icon back" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Troubleshooting</a><a href="#platforms">Tool setup <svg class="icon arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></nav>
-</div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#release-1-choose-a-namespace">1. Choose a namespace</a><a href="#release-2-install-the-scanner">2. Install the scanner</a><a href="#release-3-open-your-first-scan">3. Open your first scan</a><a href="#release-remove-version-011">Remove version 0.1.1</a></nav></article>
+<nav class="pager" aria-label="Previous and next"><a href="#helm-values"><svg class="icon back" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Helm values</a><a href="#platforms">Tool setup <svg class="icon arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></nav>
+</div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#troubleshooting-check-the-release">Check the release</a><a href="#troubleshooting-upgrade-or-remove-the-release">Upgrade or remove the release</a></nav></article>
 <article class="guide" id="platforms" data-title="Tool setup">
 <div class="reading">
 <div class="eyebrow"><svg class="icon monitor" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3.5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2ZM12 17.5v3M8 20.5h8"/></svg> Guides</div><h1>Tool setup</h1>
@@ -763,13 +709,14 @@ before continuing. Helm needs access to <code>ghcr.io</code> to pull the chart, 
 the cluster needs access to the scanner image.</p>
 <p><a href="#installation">Install KubePQC and open the dashboard</a>.</p>
 
-<nav class="pager" aria-label="Previous and next"><a href="#release"><svg class="icon back" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Install 0.1.1</a><a href="#preview">Dashboard preview <svg class="icon arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></nav>
+<nav class="pager" aria-label="Previous and next"><a href="#troubleshooting"><svg class="icon back" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Troubleshooting</a><a href="#preview">Dashboard preview <svg class="icon arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></nav>
 </div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#platforms-check-your-tools">Check your tools</a></nav></article>
 <article class="guide" id="preview" data-title="Dashboard preview">
 <div class="reading">
 <div class="eyebrow"><svg class="icon dashboard" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h7v9H3zM14 4h7v5h-7zM14 13h7v7h-7zM3 17h7v3H3z"/></svg> Development reference</div><h1>Dashboard preview</h1>
 <p>The screenshots and controls below describe the development build.
-Version 0.1.1 does not display the negotiated group or store scan history.</p>
+Version 0.2.0 displays the negotiated group and supports the documented scan
+history options.</p>
 <h2 id="preview-check-coverage-first">Check coverage first</h2>
 <p>Start at <strong>Cluster overview</strong> and open <strong>Scan details</strong>. Check <strong>Discovery
 scope</strong>, the timestamp, <strong>Objects listed</strong>, <strong>Network tasks</strong> and any
@@ -897,7 +844,7 @@ after each change.</p>
 <div class="reading">
 <div class="eyebrow"><svg class="icon lock" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/></svg> Development reference</div><h1>Namespace policies</h1>
 <p><strong>Development chart only.</strong> These settings require the matching chart and
-scanner from this checkout. For 0.1.1, <a href="#remediation">configure the TLS listener</a>.</p>
+scanner from this checkout. For the standard installation, <a href="#remediation">configure the TLS listener</a>.</p>
 <p>Use three controls together. The <strong>server</strong> rejects classical clients during
 the handshake. <strong>Pod admission</strong> limits new workloads in a dedicated namespace
 to server configurations you have tested. <strong>KubePQC</strong> probes discoverable TLS
@@ -1137,7 +1084,7 @@ Treat evidence as inventory data and control access to it accordingly.</p>
 <article class="guide" id="history" data-title="Scan history">
 <div class="reading">
 <div class="eyebrow"><svg class="icon history" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6m3-3v5l3 2"/></svg> Development reference</div><h1>Scan history</h1>
-<p><strong>Development preview.</strong> Chart 0.1.1 does not support history.</p>
+<p><strong>Development preview.</strong> Chart 0.2.0 supports the documented history options.</p>
 <p>The dashboard keeps only the latest report in memory unless you opt in to
 PostgreSQL. CLI reports do not write to the database. The database receives
 the same JSON exposed by <code>GET /api/report</code>, including scan issues, versions,

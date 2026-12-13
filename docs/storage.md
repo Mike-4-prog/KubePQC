@@ -1,6 +1,6 @@
 # PostgreSQL scan history
 
-**Development preview.** Chart 0.1.1 does not support history.
+**Development preview.** Chart 0.2.0 supports the documented history options.
 
 The dashboard keeps only the latest report in memory unless you opt in to
 PostgreSQL. CLI reports do not write to the database. The database receives

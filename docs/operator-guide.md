@@ -11,10 +11,8 @@ key exchange and which still let classical clients connect.
 
 ## Install with Helm
 
-**Release preview.** These two commands require the 0.2.0 chart and image,
-which have yet to be published. To install today, follow the
-[Artifact Hub 0.1.1 instructions](#install-version-011). That version requires
-manual permissions for a single namespace.
+Install chart version `0.2.0` from Artifact Hub. The chart creates the
+namespace-scoped permissions required for the scan.
 
 ### 1. Install in one namespace
 
@@ -48,9 +46,9 @@ Ctrl+C stops forwarding. The scanner keeps running.
 
 ## Read a scan
 
-For the two-command preview, see the [dashboard tour](#development-dashboard-preview).
+For the first scan, see the [dashboard tour](#development-dashboard-preview).
 
-### Find an endpoint in 0.1.1
+### Find an endpoint
 
 On **Overview**, select **All statuses** and search for your Service or
 Ingress hostname. Check the target and port. The **Trust** column concerns
@@ -78,8 +76,8 @@ connected, even though the TLS 1.2 test failed. The next step is to
 | `classicalKexFallback` | A TLS 1.3 client offering only X25519 and P-256 connected. |
 | `tls12Fallback` | A TLS 1.2 client connected. |
 
-A missing field is inconclusive. In 0.1.1 even a timeout can produce
-`false`. Confirm explicit rejection before relying on **Hybrid required**.
+A missing field is inconclusive. Confirm explicit rejection before relying on
+**Hybrid required**.
 [Compare three sample results](tutorial.md) to see the difference.
 
 ## Remediate and enforce hybrid TLS
@@ -202,19 +200,19 @@ cover the offers tested. Certificate signatures and trust remain separate.
 
 ## Helm values
 
-Check the [published values](https://github.com/jasperjumelet/kubepqc/blob/v0.1.1/charts/kubepqc/values.yaml)
-for the version you installed. This command prints the 0.1.1 defaults.
+Check the values for the version you installed. This command prints the
+0.2.0 defaults.
 
 ```sh
-helm show values oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.1.1
+helm show values oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0
 ```
 
-### Artifact Hub 0.1.1
+### Chart 0.2.0
 
-| Key | Chart default | Scoped 0.1.1 install |
+| Key | Chart default | First install |
 | --- | --- | --- |
-| `scanner.namespace` | All namespaces | `default` |
-| `rbac.clusterWide` | `true` | `false` with a separate Role and RoleBinding |
+| `scanner.namespace` | Empty, uses the release namespace | `default` |
+| `rbac.clusterWide` | `false` | `false` |
 | `scanner.scanInterval` | `5m` | `5m` |
 | `scanner.timeout` | `8s` | `8s` per handshake |
 | `scanner.trustedCABundle` | Empty | System roots. Add public CA certificates with `--set-file scanner.trustedCABundle=ca.crt` if needed. |
@@ -222,8 +220,8 @@ helm show values oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.1.1
 ### Development chart only
 
 The following tables describe the [development chart](../charts/kubepqc/values.yaml).
-Its default scope and Secret access differ from 0.1.1. Use a matching
-scanner image. Keep credentials and private keys out of Helm values.
+Use the matching scanner image. Keep credentials and private keys out of Helm
+values.
 
 ### Image, identity and scope
 
@@ -296,112 +294,38 @@ for an equivalent limited scan.
 
 ### Check the release
 
-These commands use the 0.1.1 example namespace. For the preview, replace
-`kubepqc-system` with your chosen namespace throughout.
+These commands use the namespace selected during installation.
 
 ```sh
-helm status scan -n kubepqc-system
-kubectl -n kubepqc-system get pods
+helm status scan -n default
+kubectl -n default get pods
 ```
 
-- **Still starting?** Version 0.1.1 completes a scan before serving HTTP.
+- **Still starting?** The scanner completes a scan before serving HTTP.
   Check image pulls, scheduling and access to the selected namespace.
 - **No findings?** Look for `cluster-discovery` errors. Check the RoleBinding,
-  Service DNS (`cluster.local` in 0.1.1), target port and network access.
+  Service DNS, target port and network access.
   Failed Service handshakes can be absent from the report.
 - **Untrusted certificate?** Check the hostname, chain and clock. If needed,
   add the issuing CA using [Helm values](#helm-values).
 - **Port 8080 busy?** Change the forwarding argument to `8081:8080`
   and open [port 8081](http://127.0.0.1:8081/).
 
-### Upgrade or remove the example
+### Upgrade or remove the release
 
 Keep the original scope and RBAC settings on upgrade. Review the target
 version's defaults and permissions first. Check revisions with
-`helm history scan -n kubepqc-system`. To restore a known good revision,
-use `helm rollback scan 1 -n kubepqc-system --wait` with its revision number.
+`helm history scan -n default`. To restore a known good revision, use
+`helm rollback scan 1 -n default --wait` with its revision number.
 
-For the [two-command preview](#install-with-helm), stop forwarding with
-Ctrl+C and run `helm uninstall scan -n default` in the same namespace.
+Stop forwarding with Ctrl+C and run `helm uninstall scan -n default`.
 Helm removes the scanner's Role and RoleBinding with the release.
-
-## Install version 0.1.1
-
-Use the [KubePQC chart on Artifact Hub](https://artifacthub.io/packages/helm/kubepqc/kubepqc/0.1.1).
-Helm pulls version `0.1.1` directly from GitHub Container Registry.
-You need an existing cluster, [Helm 3.8+](https://helm.sh/docs/intro/install/)
-and [kubectl](https://kubernetes.io/docs/tasks/tools/). The same commands
-work in macOS and Linux terminals and Windows PowerShell.
-See [tool setup](platforms.md) if you need either command.
-
-### 1. Choose a namespace
-
-Check that the current context is the cluster you intend to scan.
-
-```sh
-kubectl config current-context
-```
-
-This first install scans `default`, which usually contains the Kubernetes
-API Service. To scan an application namespace instead, replace `default`
-throughout the commands. Use a fresh release namespace you control.
-
-**Check access first.** Version 0.1.1 requires permission to list
-**all Secrets** in the scan namespace. It probes Services, Ingress hosts (possibly
-external) and ready EndpointSlice addresses. Use an isolated test cluster
-if that access or traffic is inappropriate. The dashboard has no login.
-Restrict access to port 8080 inside the cluster and keep it off the public internet.
-
-### 2. Install the scanner
-
-Run each line in order. Stop on any error. The Role grants only `list` on
-the five resources shown in the scan namespace. The binding connects it to
-the scanner account Helm creates.
-
-```sh
-kubectl create namespace kubepqc-system
-kubectl -n default create role kubepqc-scan --verb=list --resource=secrets,services,pods,ingresses.networking.k8s.io,endpointslices.discovery.k8s.io
-kubectl -n default create rolebinding kubepqc-scan --role=kubepqc-scan --serviceaccount=kubepqc-system:scan-kubepqc
-```
-
-Install the chart with its cluster-wide permissions disabled. The first
-scan skips the optional policy CRD.
-
-```sh
-helm install scan oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.1.1 -n kubepqc-system --set rbac.clusterWide=false --set scanner.namespace=default --skip-crds --wait
-```
-
-### 3. Open your first scan
-
-```sh
-kubectl -n kubepqc-system port-forward --address=127.0.0.1 service/scan-kubepqc 8080:8080
-```
-
-Keep the terminal open and visit [the dashboard](http://127.0.0.1:8080/).
-Check **Last scan**, then search for `kubernetes.default.svc` or your
-Service name. Read **Evidence** to see whether a classical client could
-still connect. **Hybrid ready** means the server accepts hybrid key exchange
-and still allows fallback.
-
-[Read the results](#read-a-scan) or [troubleshoot a missing Service](#operate-and-troubleshoot).
-Ctrl+C stops forwarding. The scanner keeps running and rescans every five minutes.
-
-### Remove version 0.1.1
-
-To remove this release, stop forwarding with
-Ctrl+C. Delete only the RoleBinding and Role you created, using the same
-scan namespace. Helm leaves the release namespace in place.
-
-```sh
-kubectl -n default delete rolebinding kubepqc-scan
-kubectl -n default delete role kubepqc-scan
-helm uninstall scan -n kubepqc-system
-```
 
 ## Development dashboard preview
 
 The screenshots and controls below describe the development build.
-Version 0.1.1 does not display the negotiated group or store scan history.
+Version 0.2.0 displays the negotiated group and supports the documented scan
+history options.
 
 ### Check coverage first
 

@@ -17,12 +17,9 @@ which still accept classical TLS 1.3 or TLS 1.2 clients.
 3. [Disable fallback on Traefik, HAProxy or NGINX](docs/operator-guide.md#remediate-and-enforce-hybrid-tls)
    and verify both rejection and successful hybrid connections.
 
-The two-command install requires the upcoming 0.2.0 release. To install today,
-follow the [0.1.1 instructions](docs/operator-guide.md#install-version-011).
-The [published chart](https://artifacthub.io/packages/helm/kubepqc/kubepqc/0.1.1)
-defaults to cluster-wide access. The guide scopes 0.1.1 to one namespace,
-where it still needs permission to list all Secrets. Keep the dashboard
-private. It has no built-in authentication.
+The 0.2.0 chart creates namespace-scoped permissions and keeps Secret access
+disabled by default. Keep the dashboard private. It has no built-in
+authentication.
 
 [Compare example findings](docs/tutorial.md) without a cluster or open
 `docs/index.html` to read the guides offline.
