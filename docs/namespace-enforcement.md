@@ -41,8 +41,9 @@ administrative endpoints or files in the certificate directory.
 
 Use a dedicated namespace such as `pqc-enforced` with a single scanner
 writing policy status. Have a cluster administrator install the matching
-[policy CRD](../charts/kubepqc/crds/security.kubepqc.io_pqctransportpolicies.yaml)
-once and confirm it is established. The definition is cluster-scoped.
+[policy CRD](../charts/kubepqc/files/security.kubepqc.io_pqctransportpolicies.yaml)
+once and confirm it is established. The chart packages this cluster-wide
+definition separately so a standard install needs only namespace permissions.
 
 Merge these settings into your development release values. Configure the scanner's CA bundle for
 private issuers as described in the operator guide.

@@ -6,28 +6,17 @@ Services, compare the handshakes, change two Deployments and repeat the scan.
 Everything runs in one disposable namespace. These are **application TLS**
 connections. For sidecar-to-sidecar encryption, use the [mesh lab](mesh.md).
 
-**Minikube verification.** The integration run with auditing enabled
-assessed all three paths. Before remediation, the scanner reported one
-Service in each posture shown below, a score of **58/100** and policy phase
-`NonCompliant`. After the two rollouts, all three paths were
-`Hybrid-Required`, the score was **100/100** and the phase was `Compliant`.
-These results apply to the demo server profiles in this checkout.
-
 ## What you need
 
-Follow [Platform setup](platforms.md) for the commands for your system.
+Follow the [lab setup](README.md#lab-setup) for your system.
 The lab installs its own scanner. Skip the regular Helm installation.
 
 - Use an isolated Minikube cluster with the `minikube` context active,
   the default `cluster.local` DNS suffix and no automatic mesh injection in
   the lab namespace. Keep sensitive workloads out of this cluster. One
   Service deliberately accepts classical TLS 1.2.
-- **Linux and macOS** use [the Bash script](tutorial.sh)
-  with Bash 3.2+, jq 1.6+ and OpenSSL. Run `bash` first if you use zsh.
-  **Windows** uses [the PowerShell script](tutorial.ps1)
-  with PowerShell 7.4+. Follow one set of commands throughout.
-- Both paths need Git, Docker with Linux containers, Helm, kubectl,
-  Minikube on `PATH` and access to the build dependencies.
+- Use [Bash](tutorial.sh) on Linux or macOS, or [PowerShell](tutorial.ps1)
+  on Windows. The image build needs access to its dependencies.
 - You need permission to create, read and delete a fresh namespace, install a
   namespace-scoped Helm release, create a TLS Secret and demo workloads,
   patch and watch Deployments, forward ports and read the
@@ -35,17 +24,7 @@ The lab installs its own scanner. Skip the regular Helm installation.
   The scanner uses the [chart Role](../../../charts/kubepqc/README.md)
   without Secret discovery, cluster-wide permissions or persistent history.
 
-Open two terminals. In **terminal 1**, clone the repository if needed.
-Run all script commands from the repository root.
-
-```bash
-git clone https://github.com/jasperjumelet/KubePQC.git
-cd KubePQC
-```
-```powershell
-git clone https://github.com/jasperjumelet/KubePQC.git
-Set-Location KubePQC
-```
+Open two terminals in the repository root.
 
 ## 1. Keep the lab open for inspection
 
@@ -69,12 +48,12 @@ under `kubepqc:tutorial-demo` and `kubepqc:tutorial-scanner`. Omit the build fla
 both images from this checkout are already loaded. The Pods use `Never` as
 their pull policy. The script leaves these images available for the next run.
 
-If the [PQCTransportPolicy CRD](../../../charts/kubepqc/crds/security.kubepqc.io_pqctransportpolicies.yaml)
+If the [PQCTransportPolicy CRD](../../../charts/kubepqc/files/security.kubepqc.io_pqctransportpolicies.yaml)
 is already installed, you can append `--audit-policy` in Bash or
 `-AuditPolicy` in PowerShell to the deploy or automated run command.
 This additionally checks the CRD, creates the namespaced `strict`
 audit policy and grants the scanner `list` on policies and `update` on their
-status. Helm skips CRD installation in this lab. The audit should read
+status. The chart leaves CRD installation to the administrator. The audit should read
 `NonCompliant` before remediation and `Compliant` afterwards.
 
 Helm installs release `lab` with a five-second interval between scans.
@@ -86,12 +65,13 @@ private key goes to the namespace's `tutorial-tls` Secret. Never reuse
 these credentials.
 
 In **terminal 2**, start the tunnel and leave it running. For a headless
-Linux VM, also set up [SSH forwarding](platforms.md#other-unix-systems).
+VM, also run `ssh -N -L 127.0.0.1:18081:127.0.0.1:18081 user@vm-host`
+on your workstation, replacing `user@vm-host` with your SSH destination.
 
 ```bash
 if [[ "$(kubectl config current-context)" == minikube ]]; then
   kubectl --context=minikube -n kubepqc-tutorial port-forward \
-    --address=127.0.0.1 service/lab-kubepqc 18081:8080
+    --address=127.0.0.1 service/lab-dashboard 18081:8080
 else
   echo "Minikube only" >&2
 fi
@@ -99,7 +79,7 @@ fi
 ```powershell
 $context = kubectl config current-context
 if ($LASTEXITCODE -ne 0 -or $context -cne 'minikube') { throw 'Minikube only' }
-kubectl --context=minikube -n kubepqc-tutorial port-forward --address=127.0.0.1 service/lab-kubepqc 18081:8080
+kubectl --context=minikube -n kubepqc-tutorial port-forward --address=127.0.0.1 service/lab-dashboard 18081:8080
 ```
 
 ## 2. Compare the three Services
@@ -158,12 +138,7 @@ Choose **Refresh report**, clear filters and reopen the details panel. Expect
 no accepted fallback. The score concerns tested key exchange. Production
 clients, authentication and module validation need separate evidence.
 
-For a real migration, identify the actual TLS terminator, test client
-compatibility with the hybrid group, upgrade classical-only clients, then
-disable fallback in the terminator configuration. Roll out to a canary
-first and check failed handshakes and application availability. Repeat
-the scan for each route and backend. See the [operator guide](../../../docs/operator-guide.md),
-[namespace policies](../../../docs/namespace-enforcement.md) and [evidence model](../../../docs/evidence-model.md).
+For real workloads, follow the [TLS rollout guide](https://docs.kubepqc.com/#remediation).
 The chart's optional admission rules belong in a separate workload namespace.
 They would also apply to the scanner if installed across this mixed lab.
 
@@ -189,16 +164,9 @@ network policy implementation. Keep the dashboard bound to loopback.
 
 ### Quick automated check
 
-For a separate run without dashboard inspection, the command chooses a fresh
-`kubepqc-tutorial-<random>` namespace, prints and verifies both sets of
-results and deletes that namespace on exit.
-
-```bash
-bash test/integration/minikube/tutorial.sh run --build
-```
-```powershell
-./test/integration/minikube/tutorial.ps1 -Action Run -Build
-```
+The [automated test](README.md#tls-tutorial) creates a fresh
+`kubepqc-tutorial-<random>` namespace, verifies both sets of results
+and deletes that namespace on exit.
 
 If interrupted, append `--namespace NAME` in Bash or `-Namespace NAME` in
 PowerShell to the cleanup command. Replace `NAME` with the exact generated

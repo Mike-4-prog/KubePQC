@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; connect-src 'none'">
-  <meta name="description" content="Install KubePQC from Artifact Hub with Helm, read your first TLS scan and disable classical fallback on Kubernetes reverse proxies.">
+  <meta name="description" content="Install KubePQC with Helm directly from GHCR using OCI or from a local checkout. Open the dashboard and read your first TLS scan.">
   <title>KubePQC documentation</title>
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/docs.css">
@@ -93,38 +93,44 @@
       <article class="guide" id="installation" data-title="Install with Helm">
 <div class="reading">
 <div class="eyebrow"><svg class="icon download" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg> Getting started</div><h1>Install with Helm</h1>
-<p>Install chart version <code>0.2.0</code> from Artifact Hub. The chart creates the
-namespace-scoped permissions required for the scan.</p>
-<h2 id="installation-1-install-in-one-namespace">1. Install in one namespace</h2>
-<p>Use <a href="#platforms">Helm and kubectl</a> on macOS, Linux or Windows with your
-intended cluster selected. Replace <code>default</code> with an existing namespace
-containing a TLS Service or Ingress you have permission to scan.</p>
-<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>install<span class="w"> </span>scan<span class="w"> </span>oci://ghcr.io/jasperjumelet/charts/kubepqc<span class="w"> </span>--version<span class="w"> </span><span class="m">0</span>.2.0<span class="w"> </span>-n<span class="w"> </span>default<span class="w"> </span>--skip-crds<span class="w"> </span>--wait</code></pre></div>
-<p>Helm creates the scanner's ServiceAccount, Role and RoleBinding in that
-namespace. The scanner can list inventory there without access to Secrets
-or other namespaces. <code>--skip-crds</code> skips the cluster-wide policy definition.
-Ingress hostnames can resolve outside the cluster.</p>
-<h2 id="installation-2-open-the-dashboard">2. Open the dashboard</h2>
-<div class="commands"><pre data-lang="sh"><code class="language-sh">kubectl<span class="w"> </span>-n<span class="w"> </span>default<span class="w"> </span>port-forward<span class="w"> </span>service/scan-kubepqc<span class="w"> </span><span class="m">8080</span>:8080</code></pre></div>
+<p>Use <a href="#platforms">Helm 3.8+ and kubectl</a> in a namespace you have permission
+to scan. Choose one installation method. To use another existing namespace,
+add <code>-n payments</code> to both commands, replacing <code>payments</code> with its name.</p>
+<p>The scanner and dashboard share one Deployment. By default, the scanner
+has read-only access to the release namespace. Secret inventory, policy
+audits and <a href="#history">scan history</a> are off. Ingress hostnames can resolve
+outside the cluster.</p>
+<h2 id="installation-install-from-ghcr-using-oci">Install from GHCR using OCI</h2>
+<p>Helm pulls version 0.2.0 from GitHub Container Registry.
+<code>--skip-crds</code> skips the cluster-wide policy definition.</p>
+<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>install<span class="w"> </span>kubepqc<span class="w"> </span>oci://ghcr.io/jasperjumelet/charts/kubepqc<span class="w"> </span>--version<span class="w"> </span><span class="m">0</span>.2.0<span class="w"> </span>--skip-crds<span class="w"> </span>--wait
+kubectl<span class="w"> </span>port-forward<span class="w"> </span>service/kubepqc-kubepqc<span class="w"> </span><span class="m">8080</span>:8080</code></pre></div>
+<h2 id="installation-install-from-this-repository">Install from this repository</h2>
+<p>Run these commands from the <a href="https://github.com/jasperjumelet/KubePQC">repository root</a>.
+The development chart uses a different Service name and omits the CRD by default.</p>
+<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>install<span class="w"> </span>kubepqc<span class="w"> </span>./charts/kubepqc<span class="w"> </span>--wait
+kubectl<span class="w"> </span>port-forward<span class="w"> </span>service/kubepqc-dashboard<span class="w"> </span><span class="m">8080</span>:8080</code></pre></div>
+<h2 id="installation-open-the-dashboard">Open the dashboard</h2>
 <p>Keep the terminal open and visit <a href="http://127.0.0.1:8080/">the dashboard</a>.
-It has no login, so keep access private. Open <strong>Scan details</strong> to confirm
+There is no login, so keep access private. Open <strong>Scan details</strong> to confirm
 the namespace, then search for a Service and check <strong>TLS inspection</strong>.
-If you chose <code>default</code>, try <code>kubernetes.default.svc</code>.</p>
+In the <code>default</code> namespace, try <code>kubernetes.default.svc</code>.</p>
 <p><a href="#preview">Explore the dashboard</a> or
 <a href="#remediation">check for classical fallback</a>.
-Ctrl+C stops forwarding. The scanner keeps running.</p>
+Ctrl+C stops forwarding and leaves the scanner running.</p>
 
 <nav class="pager" aria-label="Previous and next"><a href="#overview"><svg class="icon back" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Overview</a><a href="#dashboard">Read your first scan <svg class="icon arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></nav>
-</div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#installation-1-install-in-one-namespace">1. Install in one namespace</a><a href="#installation-2-open-the-dashboard">2. Open the dashboard</a></nav></article>
+</div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#installation-install-from-ghcr-using-oci">Install from GHCR using OCI</a><a href="#installation-install-from-this-repository">Install from this repository</a><a href="#installation-open-the-dashboard">Open the dashboard</a></nav></article>
 <article class="guide" id="dashboard" data-title="Read your first scan">
 <div class="reading">
 <div class="eyebrow"><svg class="icon dashboard" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h7v9H3zM14 4h7v5h-7zM14 13h7v7h-7zM3 17h7v3H3z"/></svg> Getting started</div><h1>Read your first scan</h1>
 <p>For the first scan, see the <a href="#preview">dashboard tour</a>.</p>
 <h2 id="dashboard-find-an-endpoint">Find an endpoint</h2>
-<p>On <strong>Overview</strong>, select <strong>All statuses</strong> and search for your Service or
-Ingress hostname. Check the target and port. The <strong>Trust</strong> column concerns
-the certificate. <strong>Evidence</strong> describes the handshake checks. Select
-<strong>Hybrid ready</strong> to find endpoints that still allow fallback.</p>
+<p>On <strong>Cluster overview</strong>, search for your Service or Ingress hostname.
+Select the resource to check its target and port. <strong>TLS inspection</strong> shows
+the handshake results. <strong>Certificate trust</strong> covers the certificate path.
+To find endpoints that support hybrid exchange and still allow fallback,
+select <strong>Hybrid-Ready</strong> under <strong>TLS posture</strong>.</p>
 <p>For the exact results, open the <a href="http://127.0.0.1:8080/api/report">JSON report</a>
 and find the same target under <code>findings</code>. Here is an example for one Service.</p>
 <div class="commands"><pre data-lang="json"><code class="language-json"><span class="p">{</span>
@@ -149,7 +155,7 @@ connected, even though the TLS 1.2 test failed. The next step is to
 </tr>
 <tr>
 <td><code>classicalKexFallback</code></td>
-<td>A TLS 1.3 client offering only X25519 and P-256 connected.</td>
+<td>A TLS 1.3 client offering only classical groups connected.</td>
 </tr>
 <tr>
 <td><code>tls12Fallback</code></td>
@@ -167,8 +173,7 @@ connected, even though the TLS 1.2 test failed. The next step is to
 <div class="reading">
 <div class="eyebrow"><svg class="icon terminal" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3zM7 9l3 3-3 3m6 0h4"/></svg> Getting started</div><h1>Compare TLS findings</h1>
 <p>Two servers can negotiate the same hybrid group and still treat older clients
-differently. These sample results use the development dashboard. You can
-compare them without installing anything.</p>
+differently. Explore these sample results without installing anything.</p>
 <h2 id="tutorial-before-the-change">Before the change</h2>
 <div class="table-scroll" tabindex="0"><table>
 <thead>
@@ -208,16 +213,16 @@ compare them without installing anything.</p>
 </tr>
 </tbody>
 </table></div>
-<p>The key difference is between <strong>transition</strong> and <strong>strict</strong>. Both negotiated
-hybrid key exchange with the scanner. Only <strong>transition</strong> also accepted a
-classical TLS 1.3 client. Disabling TLS 1.2 alone left that path open.</p>
+<p>Both <strong>transition</strong> and <strong>strict</strong> negotiated hybrid key exchange with the
+scanner. Only <strong>transition</strong> also accepted a classical TLS 1.3 client.
+Disabling TLS 1.2 alone left that path open.</p>
 <h2 id="tutorial-after-the-change">After the change</h2>
 <p>Enable hybrid support on <strong>legacy</strong> first. Then <a href="#remediation">require hybrid key exchange</a>
-on both <strong>legacy</strong> and <strong>transition</strong>. Once all three behave like <strong>strict</strong>,
-each accepts the hybrid offer and rejects both fallback offers. Their
-certificate keys, signatures and trust can still differ.</p>
-<p>In your own <a href="#dashboard">report</a>, compare the same host
-and port before and after the rollout. A timeout leaves the result unresolved.</p>
+on <strong>legacy</strong> and <strong>transition</strong>. All three should now accept the hybrid
+offer and reject both fallback offers. Their certificate keys, signatures
+and trust can still differ.</p>
+<p>In your <a href="#dashboard">report</a>, compare the same host and port before and
+after the rollout. A timeout leaves the result unresolved.</p>
 
 <nav class="pager" aria-label="Previous and next"><a href="#dashboard"><svg class="icon back" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Read your first scan</a><a href="#remediation">Disable TLS fallback <svg class="icon arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></nav>
 </div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#tutorial-before-the-change">Before the change</a><a href="#tutorial-after-the-change">After the change</a></nav></article>
@@ -320,50 +325,11 @@ cover the offers tested. Certificate signatures and trust remain separate.</p>
 <article class="guide" id="helm-values" data-title="Helm values">
 <div class="reading">
 <div class="eyebrow"><svg class="icon sliders" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h4m4 0h8M8 4h4v4H8zM4 12h10m4 0h2m-6-2h4v4h-4zM4 18h2m4 0h10m-14-2h4v4H6z"/></svg> Guides</div><h1>Helm values</h1>
-<p>Check the values for the version you installed. This command prints the
-0.2.0 defaults.</p>
+<p>To inspect the <a href="#installation-install-from-ghcr-using-oci">published OCI chart</a>, run</p>
 <div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>show<span class="w"> </span>values<span class="w"> </span>oci://ghcr.io/jasperjumelet/charts/kubepqc<span class="w"> </span>--version<span class="w"> </span><span class="m">0</span>.2.0</code></pre></div>
-<h2 id="helm-values-chart-020">Chart 0.2.0</h2>
-<div class="table-scroll" tabindex="0"><table>
-<thead>
-<tr>
-<th>Key</th>
-<th>Chart default</th>
-<th>First install</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>scanner.namespace</code></td>
-<td>Empty, uses the release namespace</td>
-<td><code>default</code></td>
-</tr>
-<tr>
-<td><code>rbac.clusterWide</code></td>
-<td><code>false</code></td>
-<td><code>false</code></td>
-</tr>
-<tr>
-<td><code>scanner.scanInterval</code></td>
-<td><code>5m</code></td>
-<td><code>5m</code></td>
-</tr>
-<tr>
-<td><code>scanner.timeout</code></td>
-<td><code>8s</code></td>
-<td><code>8s</code> per handshake</td>
-</tr>
-<tr>
-<td><code>scanner.trustedCABundle</code></td>
-<td>Empty</td>
-<td>System roots. Add public CA certificates with <code>--set-file scanner.trustedCABundle=ca.crt</code> if needed.</td>
-</tr>
-</tbody>
-</table></div>
-<h2 id="helm-values-development-chart-only">Development chart only</h2>
-<p>The following tables describe the <a href="https://github.com/jasperjumelet/KubePQC/blob/main/charts/kubepqc/values.yaml">development chart</a>.
-Use the matching scanner image. Keep credentials and private keys out of Helm
-values.</p>
+<p>For the <a href="https://github.com/jasperjumelet/KubePQC/blob/main/charts/kubepqc/values.yaml">repository chart</a> described below,
+use <code>helm show values ./charts/kubepqc</code> from the repository root. Keep
+credentials and private keys out of Helm values.</p>
 <h2 id="helm-values-image-identity-and-scope">Image, identity and scope</h2>
 <div class="table-scroll" tabindex="0"><table>
 <thead>
@@ -401,13 +367,13 @@ values.</p>
 </tr>
 <tr>
 <td><code>nameOverride</code></td>
-<td>chart name</td>
-<td>Optional helper override for the short name and selector labels. Avoid changing selectors on upgrade.</td>
+<td>unset</td>
+<td>Replace the dashboard suffix and app name label. Avoid changing selectors on upgrade.</td>
 </tr>
 <tr>
 <td><code>fullnameOverride</code></td>
-<td>release name + <code>-kubepqc</code></td>
-<td>Optional resource name override. The normal suffix follows <code>nameOverride</code>. Update port-forward commands accordingly.</td>
+<td>unset</td>
+<td>Set the exact dashboard name. By default the dashboard uses <code>&lt;release&gt;-dashboard</code> and bundled PostgreSQL uses <code>&lt;release&gt;-postgres</code>. With either naming override, PostgreSQL appends <code>-postgres</code> to the dashboard name.</td>
 </tr>
 <tr>
 <td><code>serviceAccount.create</code></td>
@@ -509,7 +475,7 @@ for an equivalent limited scan.</p>
 <tr>
 <td><code>scanner.trustedCABundle</code></td>
 <td><code>""</code></td>
-<td>Additional public PEM roots in a ConfigMap for all scanner TLS probes.</td>
+<td>Additional public PEM roots for all TLS probes. Supply a CA certificate with <code>--set-file scanner.trustedCABundle=ca.crt</code>.</td>
 </tr>
 <tr>
 <td><code>scanner.trustClusterCA</code></td>
@@ -637,17 +603,25 @@ for an equivalent limited scan.</p>
 </table></div>
 
 <nav class="pager" aria-label="Previous and next"><a href="#remediation"><svg class="icon back" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Disable TLS fallback</a><a href="#troubleshooting">Troubleshooting <svg class="icon arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></nav>
-</div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#helm-values-chart-020">Chart 0.2.0</a><a href="#helm-values-development-chart-only">Development chart only</a><a href="#helm-values-image-identity-and-scope">Image, identity and scope</a><a href="#helm-values-probing-and-admission">Probing and admission</a><a href="#helm-values-network-placement-and-storage">Network, placement and storage</a></nav></article>
+</div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#helm-values-image-identity-and-scope">Image, identity and scope</a><a href="#helm-values-probing-and-admission">Probing and admission</a><a href="#helm-values-network-placement-and-storage">Network, placement and storage</a></nav></article>
 <article class="guide" id="troubleshooting" data-title="Troubleshooting">
 <div class="reading">
 <div class="eyebrow"><svg class="icon help" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9.1 9a3 3 0 1 1 4.2 2.65Q12 12.3 12 14m0 3h.01"/></svg> Guides</div><h1>Troubleshooting</h1>
 <h2 id="troubleshooting-check-the-release">Check the release</h2>
-<p>These commands use the namespace selected during installation.</p>
-<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>status<span class="w"> </span>scan<span class="w"> </span>-n<span class="w"> </span>default
-kubectl<span class="w"> </span>-n<span class="w"> </span>default<span class="w"> </span>get<span class="w"> </span>pods</code></pre></div>
+<p>If you installed with <code>-n</code>, use the same namespace flag for each command.</p>
+<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>status<span class="w"> </span>kubepqc
+kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/instance<span class="o">=</span>kubepqc</code></pre></div>
+<p>The dashboard also serves <code>/api/report</code>, <code>/api/history</code>, <code>/api/history/{id}</code>,
+<code>/metrics</code>, <code>/readyz</code> and <code>/healthz</code>. Use an authenticated proxy for shared
+access. Anyone with dashboard access can read the entire scan.</p>
 <ul>
-<li><strong>Still starting?</strong> The scanner completes a scan before serving HTTP.
-Check image pulls, scheduling and access to the selected namespace.</li>
+<li><strong>Artifact Hub tracking warning?</strong> Check that GHCR serves the chart with
+<code>helm show chart oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0</code>.
+If it returns the chart details, you can <a href="#installation-install-from-ghcr-using-oci">install directly from GHCR</a>.</li>
+<li><strong>Still starting?</strong> Readiness requires a completed scan.
+Check image pulls, scheduling and access to the selected namespace.
+If the port-forward reported a pending Pod, retry just the port-forward
+once the Pod is running.</li>
 <li><strong>No findings?</strong> Look for <code>cluster-discovery</code> errors. Check the RoleBinding,
 Service DNS, target port and network access.
 Failed Service handshakes can be absent from the report.</li>
@@ -657,57 +631,38 @@ add the issuing CA using <a href="#helm-values">Helm values</a>.</li>
 and open <a href="http://127.0.0.1:8081/">port 8081</a>.</li>
 </ul>
 <h2 id="troubleshooting-upgrade-or-remove-the-release">Upgrade or remove the release</h2>
-<p>Keep the original scope and RBAC settings on upgrade. Review the target
-version's defaults and permissions first. Check revisions with
-<code>helm history scan -n default</code>. To restore a known good revision, use
-<code>helm rollback scan 1 -n default --wait</code> with its revision number.</p>
-<p>Stop forwarding with Ctrl+C and run <code>helm uninstall scan -n default</code>.
-Helm removes the scanner's Role and RoleBinding with the release.</p>
+<p>Keep the original release name, namespace and values on upgrade. If you
+installed as <code>scan</code>, use <code>scan</code> in place of <code>kubepqc</code>. Review changes to
+permissions before upgrading.</p>
+<p><strong>Upgrading from 0.2.0 with bundled PostgreSQL?</strong> Back up the database.
+If you used the old default names, add <code>nameOverride: kubepqc</code> to your
+values to keep the existing dashboard, StatefulSet and data claim. Keep
+any existing name overrides unchanged. A renamed StatefulSet would create
+a new empty volume. See <a href="#history-operation">storage and recovery</a>.</p>
+<p>For an install made with the defaults in this checkout, upgrade from the
+repository root with <code>helm upgrade kubepqc ./charts/kubepqc</code>. Include your
+original values file if you customized the install.</p>
+<p>To remove the release, stop forwarding with Ctrl+C and run</p>
+<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>uninstall<span class="w"> </span>kubepqc</code></pre></div>
+<p>Helm removes the dashboard and its permissions. Bundled database volumes
+are retained by default.</p>
 
 <nav class="pager" aria-label="Previous and next"><a href="#helm-values"><svg class="icon back" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Helm values</a><a href="#platforms">Tool setup <svg class="icon arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></nav>
 </div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#troubleshooting-check-the-release">Check the release</a><a href="#troubleshooting-upgrade-or-remove-the-release">Upgrade or remove the release</a></nav></article>
 <article class="guide" id="platforms" data-title="Tool setup">
 <div class="reading">
 <div class="eyebrow"><svg class="icon monitor" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3.5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2ZM12 17.5v3M8 20.5h8"/></svg> Guides</div><h1>Tool setup</h1>
-<p>If both tools are already configured for your cluster, go straight to
-<a href="#installation">Install with Helm</a>. You can use
-an existing Kubernetes cluster from any of these systems.</p>
-<div class="table-scroll" tabindex="0"><table>
-<thead>
-<tr>
-<th>System</th>
-<th>Install kubectl</th>
-<th>Install Helm 3.8 or later</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>macOS</td>
-<td><a href="https://kubernetes.io/docs/tasks/tools/install-kubectl-macos/">macOS instructions</a></td>
-<td><a href="https://helm.sh/docs/intro/install/#from-homebrew-macos">Helm for macOS</a></td>
-</tr>
-<tr>
-<td>Linux</td>
-<td><a href="https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/">Linux instructions</a></td>
-<td><a href="https://helm.sh/docs/intro/install/">Helm for Linux</a></td>
-</tr>
-<tr>
-<td>Windows</td>
-<td><a href="https://kubernetes.io/docs/tasks/tools/install-kubectl-windows/">Windows instructions</a></td>
-<td><a href="https://helm.sh/docs/intro/install/">Helm for Windows</a></td>
-</tr>
-</tbody>
-</table></div>
+<p>Install <a href="https://helm.sh/docs/intro/install/">Helm 3.8 or later</a> and
+kubectl for <a href="https://kubernetes.io/docs/tasks/tools/install-kubectl-macos/">macOS</a>,
+<a href="https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/">Linux</a> or
+<a href="https://kubernetes.io/docs/tasks/tools/install-kubectl-windows/">Windows</a>.</p>
 <h2 id="platforms-check-your-tools">Check your tools</h2>
-<p>Open a terminal or PowerShell and run</p>
 <div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>version<span class="w"> </span>--short
 kubectl<span class="w"> </span>version<span class="w"> </span>--client
 kubectl<span class="w"> </span>config<span class="w"> </span>current-context</code></pre></div>
-<p>Check that the context matches the cluster you intend to use. If it is
-missing or unexpected, follow your cluster provider's access instructions
-before continuing. Helm needs access to <code>ghcr.io</code> to pull the chart, and
-the cluster needs access to the scanner image.</p>
-<p><a href="#installation">Install KubePQC and open the dashboard</a>.</p>
+<p>Confirm the current context points to the intended cluster before
+<a href="#installation">installing KubePQC</a>. Helm needs access to <code>ghcr.io</code>
+to pull the published chart. The cluster needs access to the scanner image.</p>
 
 <nav class="pager" aria-label="Previous and next"><a href="#troubleshooting"><svg class="icon back" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Troubleshooting</a><a href="#preview">Dashboard preview <svg class="icon arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></nav>
 </div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#platforms-check-your-tools">Check your tools</a></nav></article>
@@ -784,7 +739,8 @@ inventory</strong> for skipped Services, Gateway configuration and mesh enrollme
 <p><strong>Refresh report</strong> retrieves the latest result without starting a new scan.
 The latest view also polls every 15 seconds. With <a href="#history">history</a>
 enabled, use <strong>Latest scan</strong> to compare saved snapshots. <strong>Export JSON</strong>
-includes findings hidden by the current filters.</p>
+includes findings hidden by the current filters. Treat exports as sensitive
+inventory.</p>
 <h2 id="preview-interpret-the-evidence">Interpret the evidence</h2>
 <div class="table-scroll" tabindex="0"><table>
 <thead>
@@ -829,7 +785,7 @@ capability. Neither sample describes every application connection.</p>
 Check the leaf key, each issuer signature and the chosen path separately.
 A classical certificate can coexist with strict hybrid KEX. Coordinate
 signature migration with the issuer and relying clients. See the
-<a href="https://github.com/jasperjumelet/KubePQC/blob/main/docs/slh-dsa-interoperability.md">certificate profiles</a> and
+<a href="#evidence-supported-certificate-identifiers">certificate profiles</a> and
 <a href="https://github.com/jasperjumelet/KubePQC/blob/main/docs/nist-alignment.md">NIST claim boundaries</a>.</p>
 <p>For <code>Mesh-Observed</code>, inspect the source. <code>service-mesh</code> means an Istio or
 Linkerd sidecar was found. <code>mesh-route</code> is an imported path sample. Verify
@@ -897,8 +853,9 @@ administrative endpoints or files in the certificate directory.</p>
 <h2 id="policies-2-audit-live-paths">2. Audit live paths</h2>
 <p>Use a dedicated namespace such as <code>pqc-enforced</code> with a single scanner
 writing policy status. Have a cluster administrator install the matching
-<a href="https://github.com/jasperjumelet/KubePQC/blob/main/charts/kubepqc/crds/security.kubepqc.io_pqctransportpolicies.yaml">policy CRD</a>
-once and confirm it is established. The definition is cluster-scoped.</p>
+<a href="https://github.com/jasperjumelet/KubePQC/blob/main/charts/kubepqc/files/security.kubepqc.io_pqctransportpolicies.yaml">policy CRD</a>
+once and confirm it is established. The chart packages this cluster-wide
+definition separately so a standard install needs only namespace permissions.</p>
 <p>Merge these settings into your development release values. Configure the scanner's CA bundle for
 private issuers as described in the operator guide.</p>
 <div class="commands"><pre data-lang="yaml"><code class="language-yaml"><span class="nt">scanner</span><span class="p">:</span>
@@ -1064,9 +1021,9 @@ with the selected ServerHello group. A client offer alone is insufficient.
 Use UTC RFC 3339 timestamps. The scanner rejects malformed, incomplete or
 out-of-scope files as a whole and records an issue. It allows historical
 samples and rejects timestamps more than one minute ahead.</p>
-<p>With built <a href="https://github.com/jasperjumelet/KubePQC/blob/main/README.md#build-and-preview">console assets</a>, use
+<p>To explore an offline report in the dashboard, run <code>make web</code> and then
 <code>go run ./cmd/kubepqc --serve --mesh-evidence docs/mesh-samples.json</code>
-to explore an offline report. A file alone never enables Kubernetes access.
+from the repository root. A file alone never enables Kubernetes access.
 Use <code>--mesh-evidence=-</code> for one-shot stdin.</p>
 <p>For Helm, create a ConfigMap in the <strong>release namespace</strong> with a key named
 <code>routes.json</code>. Set <code>scanner.meshEvidenceConfigMap</code> to its name in your
@@ -1084,7 +1041,6 @@ Treat evidence as inventory data and control access to it accordingly.</p>
 <article class="guide" id="history" data-title="Scan history">
 <div class="reading">
 <div class="eyebrow"><svg class="icon history" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6m3-3v5l3 2"/></svg> Development reference</div><h1>Scan history</h1>
-<p><strong>Development preview.</strong> Chart 0.2.0 supports the documented history options.</p>
 <p>The dashboard keeps only the latest report in memory unless you opt in to
 PostgreSQL. CLI reports do not write to the database. The database receives
 the same JSON exposed by <code>GET /api/report</code>, including scan issues, versions,
@@ -1105,9 +1061,9 @@ logging disabled. Never supply raw Secrets, keys, bearer tokens or kubeconfig
 contents to history. NetworkPolicy depends on your CNI. Dashboard namespace
 filters and the database scope are <strong>not access controls</strong>.</p>
 <h2 id="history-set-up-a-local-database-with-helm">Set up a local database with Helm</h2>
-<p>Start with the <a href="https://github.com/jasperjumelet/KubePQC/blob/main/charts/kubepqc/README.md">development chart reference</a>.
-Provision an Opaque Secret through your secret manager in the release
-namespace before enabling history. Use two different high-entropy values.</p>
+<p>The <a href="#installation">standard install</a> needs no database.
+To keep history, provision an Opaque Secret named <code>kubepqc-db</code> through your
+secret manager in the release namespace. Use two different high-entropy values.</p>
 <div class="table-scroll" tabindex="0"><table>
 <thead>
 <tr>
@@ -1126,18 +1082,22 @@ namespace before enabling history. Use two different high-entropy values.</p>
 </tr>
 </tbody>
 </table></div>
-<p>Use the Secret name in a values file. Never put credentials in Helm values,
-command-line arguments or a checked-in manifest.</p>
+<p>For a new installation, save these settings in <code>history.yaml</code>. Keep credentials
+out of Helm values, command-line arguments and checked-in manifests.</p>
 <div class="commands"><pre data-lang="yaml"><code class="language-yaml"><span class="nt">history</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-<span class="w">  </span><span class="nt">existingSecret</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">kubepqc-db</span>
-<span class="w">  </span><span class="nt">limit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span>
-<span class="w">  </span><span class="nt">postgres</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5Gi</span>
-<span class="w">    </span><span class="nt">storageClass</span><span class="p">:</span><span class="w"> </span><span class="s">""</span></code></pre></div>
-<p>The chart creates a single PostgreSQL 17 StatefulSet, a headless Service
-on port 5432, an initialization ConfigMap, a ReadWriteOnce claim and, by
-default, an ingress NetworkPolicy allowing only this release's scanner pods.
+<span class="w">  </span><span class="nt">existingSecret</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">kubepqc-db</span></code></pre></div>
+<p>For the <a href="#installation-install-from-ghcr-using-oci">published OCI chart</a>, run</p>
+<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>install<span class="w"> </span>kubepqc<span class="w"> </span>oci://ghcr.io/jasperjumelet/charts/kubepqc<span class="w"> </span>--version<span class="w"> </span><span class="m">0</span>.2.0<span class="w"> </span>--skip-crds<span class="w"> </span>-f<span class="w"> </span>history.yaml</code></pre></div>
+<p>For the repository chart, use <code>helm install kubepqc ./charts/kubepqc -f history.yaml</code>
+from the repository root instead.</p>
+<p>For an <a href="#troubleshooting-upgrade-or-remove-the-release">existing release</a>,
+merge the history settings into your values file and upgrade the release.</p>
+<p>The chart adds a PostgreSQL 17 StatefulSet and headless Service on port
+5432, an initialization ConfigMap and a 5 GiB ReadWriteOnce claim.
+The StatefulSet and Service are named <code>kubepqc-kubepqc-postgres</code> in the
+0.2.0 package and <code>kubepqc-postgres</code> in the repository chart. By default,
+an ingress NetworkPolicy allows only this release's scanner pods.
 The <a href="https://hub.docker.com/_/postgres">official PostgreSQL image</a> runs
 as the Alpine postgres user (UID/GID 70), with a read-only root filesystem.
 Use a StorageClass that supports <code>fsGroup</code> and allows this user to create
@@ -1269,7 +1229,10 @@ role passwords in PostgreSQL and update the Secret through your secret manager,
 then restart consumers to reload environment variables. Protect the original
 credentials and take a tested backup before changing versions or storage.
 StatefulSet claims remain by default after uninstall. Reuse the original
-release name, namespace and credentials to reconnect to a retained claim.
+release name, namespace, StatefulSet name and credentials to reconnect to a
+retained claim. The claim name follows <code>data-&lt;statefulset-name&gt;-0</code>.
+Before <a href="#troubleshooting-upgrade-or-remove-the-release">upgrading from 0.2.0</a>
+or reinstalling over an older claim, preserve the old naming settings.
 Do not perform PostgreSQL major upgrades by changing only the image tag.</p>
 <h2 id="history-test-against-an-isolated-database">Test against an isolated database</h2>
 <p>The normal Go tests require no database. For integration testing, use a
@@ -1325,6 +1288,19 @@ uses classical cryptography. A live endpoint serving that same certificate
 can be <code>Hybrid-Required</code>. Use <code>source</code>, <code>resource</code> and the individual checks
 before comparing rows. Never aggregate <code>summary.quantumVulnerable</code> as a
 count of vulnerable network paths.</p>
+<h2 id="evidence-scan-scheduling">Scan scheduling</h2>
+<p>The scanner checks explicit endpoints first. Kubernetes discovery requests
+pages of 100 objects and queues probes for the targets it finds. One
+EndpointSlice task may check multiple addresses and ports. The scanner
+skips duplicate tasks for the same source and target.</p>
+<p>In <code>scan</code>, check <code>scheduled</code>, <code>completed</code>, <code>deduped</code> and <code>canceled</code> alongside
+<code>issues</code>. Cancellation stops new work and keeps only completed evidence.
+The next scan starts after the previous one finishes and the
+<a href="#helm-values-probing-and-admission">configured interval</a> elapses.</p>
+<p>A timeout or temporary network error during inspection gets one retry by
+default. Restricted offers are never retried. The <code>errorCategory</code> field
+can report <code>timeout</code>, <code>dns</code>, <code>connection-refused</code>, <code>tls-handshake</code>,
+<code>canceled</code> or <code>network</code>.</p>
 <h2 id="evidence-hybrid-kex-readiness-score">Hybrid KEX readiness score</h2>
 <p>The readiness score is a <strong>Hybrid KEX readiness</strong> measure for live TLS paths
 that KubePQC was able to assess. It is not a general security score, a
@@ -1447,8 +1423,7 @@ only. Inspect the leaf public key and transport separately.</p>
 <code>post-quantum</code> is reserved for recognized PQC algorithms supported
 by the active Go X.509 parser. <code>unsupported</code> means the OID is a standardized
 post-quantum algorithm that KubePQC recognizes but the active Go X.509 parser
-does not fully implement. See the <a href="https://github.com/jasperjumelet/KubePQC/blob/main/docs/slh-dsa-interoperability.md">complete identifier table</a>
-for ML-KEM, ML-DSA, SLH-DSA and HashSLH-DSA. <code>unknown</code> is an
+does not fully implement. <code>unknown</code> is an
 unrecognized OID and is never treated as either classical or post-quantum.</p>
 <p>To avoid overloading that legacy status, every public-key and signature
 algorithm also includes <code>recognition</code> (<code>recognized</code> or <code>unknown</code>) and
@@ -1459,22 +1434,77 @@ TLS implementation and a trusted path.</p>
 <p>Recognized ML-KEM, ML-DSA and SLH-DSA families carry NIST algorithm references
 to FIPS 203, 204 and 205 respectively. The report records <code>nistCatalogVersion</code>.
 See <a href="https://github.com/jasperjumelet/KubePQC/blob/main/docs/nist-alignment.md">NIST alignment</a> for the limits of these mappings.</p>
+<h3 id="evidence-supported-certificate-identifiers">Supported certificate identifiers</h3>
+<p>The scanner follows the X.509 algorithm profiles below. All identifiers in
+the table start with <code>2.16.840.1.101.3.4</code>.</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>Profile</th>
+<th>Suffix</th>
+<th>Observation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://www.rfc-editor.org/rfc/rfc9935.html#section-3">ML-KEM, RFC 9935</a></td>
+<td><code>.4.1</code> through <code>.4.3</code></td>
+<td>ML-KEM-512, -768 or -1024 subject public key. CIRCL checks the encapsulation key length and encoding.</td>
+</tr>
+<tr>
+<td><a href="https://www.rfc-editor.org/rfc/rfc9881.html#section-2">ML-DSA, RFC 9881</a></td>
+<td><code>.3.17</code> through <code>.3.19</code></td>
+<td>ML-DSA-44, -65 or -87 public key or pure signature. HashML-DSA is excluded from PKIX.</td>
+</tr>
+<tr>
+<td><a href="https://www.rfc-editor.org/rfc/rfc9909.html#section-3">SLH-DSA, RFC 9909</a></td>
+<td><code>.3.20</code> through <code>.3.31</code></td>
+<td>Twelve pure SHA2 and SHAKE profiles, each using an empty context.</td>
+</tr>
+<tr>
+<td><a href="https://www.rfc-editor.org/rfc/rfc9909.html#section-4">HashSLH-DSA, RFC 9909</a></td>
+<td><code>.3.35</code> through <code>.3.46</code></td>
+<td>Twelve prehashed profiles with an empty context and OID-selected SHA-256, SHA-512, SHAKE128 or SHAKE256.</td>
+</tr>
+</tbody>
+</table></div>
 <h3 id="evidence-ml-dsa-verification-and-x509-compatibility">ML-DSA verification and X.509 compatibility</h3>
-<p>KubePQC verifies pure ML-DSA-44, ML-DSA-65, and ML-DSA-87 certificate
-signatures with the matching issuer public key, using the FIPS 204 parameter
-set named by the certificate signature OID. <code>verified</code> means that signature
-math succeeded for the supplied certificate bytes. This cannot establish
-chain trust, certificate validity, name constraints, or FIPS 140-3 module
-validation. <code>invalid</code> means the bytes failed that check. <code>unsupported</code> means
-the algorithm was recognized but its issuer key, chain material, or encoding
-did not permit the ML-DSA check. Classical signatures remain verified only by
-the Go X.509 path validator.</p>
-<p>The bundled Go 1.27 build can negotiate ML-DSA TLS and validate ML-DSA
-paths when supported by its selected crypto module. Older builds can lack
-that capability. CIRCL checks individual signatures independently. A peer
-that fails during TLS negotiation may expose no certificate at all. The
-<a href="https://github.com/jasperjumelet/KubePQC/blob/main/docs/slh-dsa-interoperability.md">certificate profiles</a> include ML-KEM public
-keys, pure ML-DSA, pure SLH-DSA and HashSLH-DSA.</p>
+<p>KubePQC checks up to 32 certificates in leaf-first order, at most 256 KiB
+DER each. A signature check requires matching inner and outer identifiers,
+absent PQC parameters, byte-aligned keys and signatures, and the correct
+sizes for the parameter set.</p>
+<p>CIRCL verifies the exact <code>TBSCertificate</code> bytes using the next certificate's
+key when the encoded issuer and subject match and the algorithms agree.
+The final certificate can be self-issued. The <code>issuer</code> field identifies
+<code>next</code> or <code>self</code>.</p>
+<div class="table-scroll" tabindex="0"><table>
+<thead>
+<tr>
+<th>Signature result</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>verified</code></td>
+<td>This signature verified with the supplied key. Check path trust and hostname separately.</td>
+</tr>
+<tr>
+<td><code>invalid</code></td>
+<td>This signature failed verification with the supplied key.</td>
+</tr>
+<tr>
+<td><code>unsupported</code></td>
+<td>The scanner recognized the algorithm but could not check the signature. Check encoding, issuer and chain order.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The Go X.509 verifier handles classical signatures and path trust. Go 1.27
+can negotiate ML-DSA TLS and validate ML-DSA paths when the selected crypto
+module supports it. Older builds may lack that support. KubePQC can check
+SLH-DSA signatures offline even when live TLS authentication is unavailable.
+A failed TLS handshake may expose no certificate. KubePQC does not check
+revocation or establish FIPS 140-3 module validation.</p>
 <h2 id="evidence-live-tls-probes">Live TLS probes</h2>
 <p>Services are inspected at their fully qualified Service DNS name and port.
 Ingress rule and TLS hostnames are inspected on port 443. Empty names,
@@ -1565,7 +1595,7 @@ Certificate resources, Ready conditions and target Secret names. This is
 configured evidence. It does not establish which certificate a peer served.</p>
 
 <nav class="pager" aria-label="Previous and next"><a href="#history"><svg class="icon back" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Scan history</a><a href="#overview">Overview <svg class="icon arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></nav>
-</div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#evidence-finding-contract">Finding contract</a><a href="#evidence-hybrid-kex-readiness-score">Hybrid KEX readiness score</a><a href="#evidence-certificate-signature-inventory">Certificate signature inventory</a><a href="#evidence-live-tls-probes">Live TLS probes</a><a href="#evidence-gateway-api">Gateway API</a><a href="#evidence-istio-and-linkerd">Istio and Linkerd</a><a href="#evidence-namespace-controls">Namespace controls</a><a href="#evidence-cert-manager">cert-manager</a></nav></article>
+</div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#evidence-finding-contract">Finding contract</a><a href="#evidence-scan-scheduling">Scan scheduling</a><a href="#evidence-hybrid-kex-readiness-score">Hybrid KEX readiness score</a><a href="#evidence-certificate-signature-inventory">Certificate signature inventory</a><a href="#evidence-live-tls-probes">Live TLS probes</a><a href="#evidence-gateway-api">Gateway API</a><a href="#evidence-istio-and-linkerd">Istio and Linkerd</a><a href="#evidence-namespace-controls">Namespace controls</a><a href="#evidence-cert-manager">cert-manager</a></nav></article>
       <footer><span>KubePQC · Apache 2.0</span><a href="https://github.com/jasperjumelet/KubePQC/issues">Report a documentation issue <svg class="icon external" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 18 6M7 6h11v11"/></svg></a></footer>
     </main>
   </div>

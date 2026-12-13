@@ -5,44 +5,71 @@ key exchange and which still let classical clients connect.
 
 - [Install with Helm](#install-with-helm)
 - [Read a scan](#read-a-scan)
+- [Compare TLS findings](#compare-tls-findings)
 - [Disable classical fallback](#remediate-and-enforce-hybrid-tls)
 - [Helm values](#helm-values)
 - [Troubleshoot or uninstall](#operate-and-troubleshoot)
 
 ## Install with Helm
 
-Install chart version `0.2.0` from Artifact Hub. The chart creates the
-namespace-scoped permissions required for the scan.
+Use [Helm 3.8+ and kubectl](#tool-setup) in a namespace you have permission
+to scan. Choose one installation method. To use another existing namespace,
+add `-n payments` to both commands, replacing `payments` with its name.
 
-### 1. Install in one namespace
+The scanner and dashboard share one Deployment. By default, the scanner
+has read-only access to the release namespace. Secret inventory, policy
+audits and [scan history](storage.md) are off. Ingress hostnames can resolve
+outside the cluster.
 
-Use [Helm and kubectl](platforms.md) on macOS, Linux or Windows with your
-intended cluster selected. Replace `default` with an existing namespace
-containing a TLS Service or Ingress you have permission to scan.
+### Install from GHCR using OCI
 
-```sh
-helm install scan oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0 -n default --skip-crds --wait
-```
-
-Helm creates the scanner's ServiceAccount, Role and RoleBinding in that
-namespace. The scanner can list inventory there without access to Secrets
-or other namespaces. `--skip-crds` skips the cluster-wide policy definition.
-Ingress hostnames can resolve outside the cluster.
-
-### 2. Open the dashboard
+Helm pulls version 0.2.0 from GitHub Container Registry.
+`--skip-crds` skips the cluster-wide policy definition.
 
 ```sh
-kubectl -n default port-forward service/scan-kubepqc 8080:8080
+helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0 --skip-crds --wait
+kubectl port-forward service/kubepqc-kubepqc 8080:8080
 ```
+
+### Install from this repository
+
+Run these commands from the [repository root](https://github.com/jasperjumelet/KubePQC).
+The development chart uses a different Service name and omits the CRD by default.
+
+```sh
+helm install kubepqc ./charts/kubepqc --wait
+kubectl port-forward service/kubepqc-dashboard 8080:8080
+```
+
+### Open the dashboard
 
 Keep the terminal open and visit [the dashboard](http://127.0.0.1:8080/).
-It has no login, so keep access private. Open **Scan details** to confirm
+There is no login, so keep access private. Open **Scan details** to confirm
 the namespace, then search for a Service and check **TLS inspection**.
-If you chose `default`, try `kubernetes.default.svc`.
+In the `default` namespace, try `kubernetes.default.svc`.
 
 [Explore the dashboard](#development-dashboard-preview) or
 [check for classical fallback](#remediate-and-enforce-hybrid-tls).
-Ctrl+C stops forwarding. The scanner keeps running.
+Ctrl+C stops forwarding and leaves the scanner running.
+
+## Tool setup
+
+Install [Helm 3.8 or later](https://helm.sh/docs/intro/install/) and
+kubectl for [macOS](https://kubernetes.io/docs/tasks/tools/install-kubectl-macos/),
+[Linux](https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/) or
+[Windows](https://kubernetes.io/docs/tasks/tools/install-kubectl-windows/).
+
+### Check your tools
+
+```sh
+helm version --short
+kubectl version --client
+kubectl config current-context
+```
+
+Confirm the current context points to the intended cluster before
+[installing KubePQC](#install-with-helm). Helm needs access to `ghcr.io`
+to pull the published chart. The cluster needs access to the scanner image.
 
 ## Read a scan
 
@@ -50,10 +77,11 @@ For the first scan, see the [dashboard tour](#development-dashboard-preview).
 
 ### Find an endpoint
 
-On **Overview**, select **All statuses** and search for your Service or
-Ingress hostname. Check the target and port. The **Trust** column concerns
-the certificate. **Evidence** describes the handshake checks. Select
-**Hybrid ready** to find endpoints that still allow fallback.
+On **Cluster overview**, search for your Service or Ingress hostname.
+Select the resource to check its target and port. **TLS inspection** shows
+the handshake results. **Certificate trust** covers the certificate path.
+To find endpoints that support hybrid exchange and still allow fallback,
+select **Hybrid-Ready** under **TLS posture**.
 
 For the exact results, open the [JSON report](http://127.0.0.1:8080/api/report)
 and find the same target under `findings`. Here is an example for one Service.
@@ -73,12 +101,39 @@ connected, even though the TLS 1.2 test failed. The next step is to
 | Report field | What a true value means |
 | --- | --- |
 | `hybridKexSupported` | The endpoint accepted a separate hybrid-only offer. Ordinary traffic may use a different group. |
-| `classicalKexFallback` | A TLS 1.3 client offering only X25519 and P-256 connected. |
+| `classicalKexFallback` | A TLS 1.3 client offering only classical groups connected. |
 | `tls12Fallback` | A TLS 1.2 client connected. |
 
 A missing field is inconclusive. Confirm explicit rejection before relying on
 **Hybrid required**.
-[Compare three sample results](tutorial.md) to see the difference.
+[Compare three sample results](#compare-tls-findings) to see the difference.
+
+## Compare TLS findings
+
+Two servers can negotiate the same hybrid group and still treat older clients
+differently. Explore these sample results without installing anything.
+
+### Before the change
+
+| Service | Reported posture | Negotiated group | Hybrid accepted | Classical TLS 1.3 fallback | TLS 1.2 fallback |
+|---|---|---|---|---|---|
+| `legacy` | `Quantum-Vulnerable` | `X25519` | No | Yes | Yes |
+| `transition` | `Hybrid-Ready` | `X25519MLKEM768` | Yes | Yes | No |
+| `strict` | `Hybrid-Required` | `X25519MLKEM768` | Yes | No | No |
+
+Both **transition** and **strict** negotiated hybrid key exchange with the
+scanner. Only **transition** also accepted a classical TLS 1.3 client.
+Disabling TLS 1.2 alone left that path open.
+
+### After the change
+
+Enable hybrid support on **legacy** first. Then [require hybrid key exchange](#remediate-and-enforce-hybrid-tls)
+on **legacy** and **transition**. All three should now accept the hybrid
+offer and reject both fallback offers. Their certificate keys, signatures
+and trust can still differ.
+
+In your [report](#read-a-scan), compare the same host and port before and
+after the rollout. A timeout leaves the result unresolved.
 
 ## Remediate and enforce hybrid TLS
 
@@ -200,28 +255,15 @@ cover the offers tested. Certificate signatures and trust remain separate.
 
 ## Helm values
 
-Check the values for the version you installed. This command prints the
-0.2.0 defaults.
+To inspect the [published OCI chart](#install-from-ghcr-using-oci), run
 
 ```sh
 helm show values oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0
 ```
 
-### Chart 0.2.0
-
-| Key | Chart default | First install |
-| --- | --- | --- |
-| `scanner.namespace` | Empty, uses the release namespace | `default` |
-| `rbac.clusterWide` | `false` | `false` |
-| `scanner.scanInterval` | `5m` | `5m` |
-| `scanner.timeout` | `8s` | `8s` per handshake |
-| `scanner.trustedCABundle` | Empty | System roots. Add public CA certificates with `--set-file scanner.trustedCABundle=ca.crt` if needed. |
-
-### Development chart only
-
-The following tables describe the [development chart](../charts/kubepqc/values.yaml).
-Use the matching scanner image. Keep credentials and private keys out of Helm
-values.
+For the [repository chart](../charts/kubepqc/values.yaml) described below,
+use `helm show values ./charts/kubepqc` from the repository root. Keep
+credentials and private keys out of Helm values.
 
 ### Image, identity and scope
 
@@ -232,8 +274,8 @@ values.
 | `image.pullPolicy` | `IfNotPresent` | Use `Never` for a preloaded local image or `Always` for a registry lookup on each start. |
 | `image.pullSecrets` | `[]` | Registry Secret references such as `[{name: registry-auth}]` for scanner and bundled database Pods. |
 | `replicaCount` | `1` | Each replica scans independently and keeps its own latest result. Use one per scope. |
-| `nameOverride` | chart name | Optional helper override for the short name and selector labels. Avoid changing selectors on upgrade. |
-| `fullnameOverride` | release name + `-kubepqc` | Optional resource name override. The normal suffix follows `nameOverride`. Update port-forward commands accordingly. |
+| `nameOverride` | unset | Replace the dashboard suffix and app name label. Avoid changing selectors on upgrade. |
+| `fullnameOverride` | unset | Set the exact dashboard name. By default the dashboard uses `<release>-dashboard` and bundled PostgreSQL uses `<release>-postgres`. With either naming override, PostgreSQL appends `-postgres` to the dashboard name. |
 | `serviceAccount.create` | `true` | Create the scanner identity in the release namespace. |
 | `serviceAccount.name` | `""` | Defaults to the full name when creating. Required for an existing account with API credentials. |
 | `rbac.create` | `true` | Create the required roles and bindings. If disabled, provide [equivalent permissions](../charts/kubepqc/README.md#rbac). |
@@ -261,7 +303,7 @@ for an equivalent limited scan.
 | `scanner.retryAttempts` | `1` | 0–5 additional attempts for transient inspection failures. |
 | `scanner.includePodEndpoints` | `false` | List EndpointSlices and attempt TCP connections on advertised ports. Review destination scope and traffic first. |
 | `scanner.meshEvidenceConfigMap` | `""` | Name of an existing release-namespace ConfigMap. Its `routes.json` key supplies one [mesh route sample](service-mesh.md) or an array. Restrict write access. |
-| `scanner.trustedCABundle` | `""` | Additional public PEM roots in a ConfigMap for all scanner TLS probes. |
+| `scanner.trustedCABundle` | `""` | Additional public PEM roots for all TLS probes. Supply a CA certificate with `--set-file scanner.trustedCABundle=ca.crt`. |
 | `scanner.trustClusterCA` | `false` | Add the mounted ServiceAccount CA to all probe roots. Requires the mount. Choose this or a custom bundle. Restart after CA rotation. |
 | `admission.policies` | `[]` | Optional list of [Kubernetes admission policies](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/). Requires Kubernetes 1.30+ and cluster-level installer rights. |
 | `admission.policies[].namespace` | required per entry | One dedicated namespace per entry. Excludes `default`, `kube-*` and the release namespace. |
@@ -294,15 +336,24 @@ for an equivalent limited scan.
 
 ### Check the release
 
-These commands use the namespace selected during installation.
+If you installed with `-n`, use the same namespace flag for each command.
 
 ```sh
-helm status scan -n default
-kubectl -n default get pods
+helm status kubepqc
+kubectl get pods -l app.kubernetes.io/instance=kubepqc
 ```
 
-- **Still starting?** The scanner completes a scan before serving HTTP.
+The dashboard also serves `/api/report`, `/api/history`, `/api/history/{id}`,
+`/metrics`, `/readyz` and `/healthz`. Use an authenticated proxy for shared
+access. Anyone with dashboard access can read the entire scan.
+
+- **Artifact Hub tracking warning?** Check that GHCR serves the chart with
+  `helm show chart oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0`.
+  If it returns the chart details, you can [install directly from GHCR](#install-from-ghcr-using-oci).
+- **Still starting?** Readiness requires a completed scan.
   Check image pulls, scheduling and access to the selected namespace.
+  If the port-forward reported a pending Pod, retry just the port-forward
+  once the Pod is running.
 - **No findings?** Look for `cluster-discovery` errors. Check the RoleBinding,
   Service DNS, target port and network access.
   Failed Service handshakes can be absent from the report.
@@ -313,13 +364,28 @@ kubectl -n default get pods
 
 ### Upgrade or remove the release
 
-Keep the original scope and RBAC settings on upgrade. Review the target
-version's defaults and permissions first. Check revisions with
-`helm history scan -n default`. To restore a known good revision, use
-`helm rollback scan 1 -n default --wait` with its revision number.
+Keep the original release name, namespace and values on upgrade. If you
+installed as `scan`, use `scan` in place of `kubepqc`. Review changes to
+permissions before upgrading.
 
-Stop forwarding with Ctrl+C and run `helm uninstall scan -n default`.
-Helm removes the scanner's Role and RoleBinding with the release.
+**Upgrading from 0.2.0 with bundled PostgreSQL?** Back up the database.
+If you used the old default names, add `nameOverride: kubepqc` to your
+values to keep the existing dashboard, StatefulSet and data claim. Keep
+any existing name overrides unchanged. A renamed StatefulSet would create
+a new empty volume. See [storage and recovery](storage.md#operation).
+
+For an install made with the defaults in this checkout, upgrade from the
+repository root with `helm upgrade kubepqc ./charts/kubepqc`. Include your
+original values file if you customized the install.
+
+To remove the release, stop forwarding with Ctrl+C and run
+
+```sh
+helm uninstall kubepqc
+```
+
+Helm removes the dashboard and its permissions. Bundled database volumes
+are retained by default.
 
 ## Development dashboard preview
 
@@ -379,7 +445,8 @@ inventory** for skipped Services, Gateway configuration and mesh enrollment.
 **Refresh report** retrieves the latest result without starting a new scan.
 The latest view also polls every 15 seconds. With [history](storage.md)
 enabled, use **Latest scan** to compare saved snapshots. **Export JSON**
-includes findings hidden by the current filters.
+includes findings hidden by the current filters. Treat exports as sensitive
+inventory.
 
 ### Interpret the evidence
 
@@ -402,7 +469,7 @@ Check `certTrusted` for the scanner's view of hostname and path trust.
 Check the leaf key, each issuer signature and the chosen path separately.
 A classical certificate can coexist with strict hybrid KEX. Coordinate
 signature migration with the issuer and relying clients. See the
-[certificate profiles](slh-dsa-interoperability.md) and
+[certificate profiles](evidence-model.md#supported-certificate-identifiers) and
 [NIST claim boundaries](nist-alignment.md).
 
 For `Mesh-Observed`, inspect the source. `service-mesh` means an Istio or

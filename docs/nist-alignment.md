@@ -1,113 +1,51 @@
-# NIST alignment and assessment boundaries
+# NIST alignment
 
-KubePQC is being built as a **NIST-aligned Enterprise Post-Quantum
-Cryptography Discovery, Assessment and Readiness Platform**. NIST alignment
-is an architectural input to discovery, evidence collection, assessment,
-risk prioritization, and reporting; it is not a report badge applied after a
-scan.
+Use this guide when changing a finding, score or report. Keep four questions
+separate so readers can trace each conclusion back to its evidence.
 
-The community scanner is the initial Kubernetes discovery adapter. It is not
-yet an enterprise-wide inventory, a compliance certification product, or a
-FIPS validation service. This document defines the claims it may make as the
-platform expands.
-
-## Claim boundaries
-
-KubePQC records these independently. A report must never collapse them into
-one `compliant` or `FIPS` status.
-
-| Layer | What KubePQC may report | What it must not infer |
-| --- | --- | --- |
-| Algorithm standardization | A recognized algorithm maps to a published NIST algorithm standard, such as ML-KEM to FIPS 203. | That the deployed implementation is correct, approved for a particular use, or FIPS validated. |
-| Implementation support | An observable endpoint, certificate, library, or provider advertises, configures, or negotiates the algorithm. | That the capability was used by ordinary production traffic or that its certificate chain is trusted. |
-| Cryptographic validation | A separately supplied, authoritative validation record identifies a FIPS 140-3 validated module and its scope. | That use of a NIST-standardized algorithm means the module is validated. |
-| Assessment | Evidence and applicable policy indicate a migration, transition, or readiness condition. | A security certification, legal compliance determination, or proof of quantum safety. |
-
-`FIPS 203`, `FIPS 204`, and `FIPS 205` are algorithm standards. They are not
-FIPS 140-3 module certificates. A module-validation claim requires a
-verifiable validation identifier, module version, operating environment,
-provider, and source; absence of that evidence is `unknown`, never `validated`.
+| Question | What the report can say |
+| --- | --- |
+| Is the algorithm standardized? | A recognized algorithm maps to a published standard. This says nothing about implementation quality or approval for a particular use. |
+| What does the implementation support? | State what was configured, offered or negotiated, and by which client. |
+| Has the cryptographic module been validated? | KubePQC currently has no authoritative module records. Report `unknown`. |
+| What does the assessment mean? | Explain which tested paths met the stated policy and what remains unknown. A score cannot certify security or compliance. |
 
 ## Standards catalog
 
-The code-owned catalog in `internal/standards` is the sole machine-readable
-vocabulary for NIST identifiers in reports. It has a `catalogVersion`, stable
-IDs, titles, and kinds. A discovery adapter adds only direct algorithm mappings
-to raw evidence; the assessment engine applies broader guidance according to
-the asset type and policy profile.
-
-| Topic | Reference | Current platform use |
-| --- | --- | --- |
-| ML-KEM key establishment | FIPS 203 | Map observed ML-KEM capability; keep public-key discovery, restricted offers and negotiated groups separate. |
-| ML-DSA signatures | FIPS 204 | Map recognized ML-DSA certificate public-key or signature OIDs. |
-| SLH-DSA signatures | FIPS 205 | Map recognized SLH-DSA certificate public-key or signature OIDs. |
-| Key management | SP 800-57 | Future policy and migration guidance, including asset lifetime and key-management context. |
-| Algorithm/key-length transition | SP 800-131A | Future policy rules for deprecated algorithms and transition planning. |
-| Stateful hash-based signatures | SP 800-208 | Future scoped guidance for stateful-hash signature discovery; it is distinct from FIPS 205 SLH-DSA. |
-| PQC migration | SP 1800-38 | Future migration-plan evidence and remediation guidance. |
-
-Standards evolve. Changes to the catalog require a reviewed source reference,
-effective date, compatibility notes, tests, and a catalog-version update.
-Existing evidence is retained with the catalog version that assessed it so
-historical reports stay reproducible.
-
-## Required evidence model
-
-Every future asset record and finding must carry the following without storing
-private keys, Secret values, raw traffic, full certificate material, bearer
-tokens, or kubeconfig contents:
-
-```text
-asset identity + location + owner (if observed)
-discovery source + timestamp + evidence type + confidence
-configured / advertised / negotiated state
-algorithm, parameter/key-size, protocol, and standard mappings
-implementation-support state + module-validation state
-assessment policy/catalog versions + risk inputs + migration state
-```
-
-Evidence states are intentionally distinct:
-
-- **Configured**: a static configuration or stored artifact names a mechanism.
-- **Advertised**: an endpoint or provider offers a mechanism.
-- **Negotiated**: a completed exchange was observed. For imported mesh
-  samples, the collector made this observation. Inspect its provenance,
-  timestamp and confidence separately from scanner-initiated handshakes.
-- **Inventory-only**: metadata was found but cannot demonstrate live use.
-- **Unknown**: the scanner could not determine the state.
-
-The existing forced-hybrid TLS probe is advertised/capability evidence. It
-does not prove that normal client traffic negotiated hybrid KEX. Certificate
-inventory is also independent of transport evidence and does not establish
-PQC authentication merely because an ML-DSA or SLH-DSA OID is recognized.
-
-## Assessment and reporting requirements
-
-The shared assessment engine will classify asymmetric, symmetric, hybrid, and
-PQC mechanisms separately. It will identify quantum-vulnerable RSA and
-elliptic-curve use where observed, preserve evidence gaps, and produce a
-prioritized migration recommendation only from explainable inputs: exposure,
-data confidentiality lifetime, certificate/key lifetime, criticality supplied
-by the organization, migration complexity, and evidence confidence.
-
-Risk scores must publish their policy version, inputs, weights, and any
-unknown inputs. KubePQC must not guess business criticality from a hostname,
-namespace, port, or package name. Reports and CBOM exports will include raw
-asset evidence, NIST mappings, assessment results, and catalog/policy versions
-so a security team can reproduce each conclusion.
-
-## Current implementation status
-
-The [NIST PQC standards](https://csrc.nist.gov/projects/post-quantum-cryptography)
+Use [internal/standards](../internal/standards/) as the sole source of
+NIST identifiers. The [NIST PQC standards](https://csrc.nist.gov/projects/post-quantum-cryptography)
 map ML-KEM to FIPS 203, ML-DSA to FIPS 204 and SLH-DSA to FIPS 205.
-See the [recognized identifiers](slh-dsa-interoperability.md) and
-[evidence contract](evidence-model.md). Observed groups, signature checks
-and path trust are recorded independently. Optional history preserves each
-original snapshot and its versions. No authoritative FIPS module evidence
-is ingested.
+Map only recognized algorithms. Keep guidance on key management (SP 800-57),
+transitions (SP 800-131A), stateful signatures (SP 800-208) and migration
+(SP 1800-38) separate from those mappings.
 
-An enrolled sidecar is configured evidence. A measured
-[mesh route](service-mesh.md) applies to that sample only. Neither an
-admission decision nor a passing [transport audit](namespace-enforcement.md)
-establishes cryptographic module validation. The hybrid KEX score measures
-the tested endpoint offers and coverage is reported separately.
+Each catalog change needs a reviewed authoritative source, effective date,
+compatibility note, version bump and tests. A FIPS 140-3 validation claim
+requires an authoritative record identifying the module, version, operating
+environment, provider, source and validation identifier.
+
+## Evidence and assessment
+
+Record the asset, location, source, observation time, confidence, algorithm,
+parameters, protocol and applicable standard. Preserve these states in the
+[evidence model](evidence-model.md).
+
+| State | Example |
+| --- | --- |
+| Configured | A Pod declares a mesh sidecar. |
+| Advertised | A hybrid-only offer succeeded. Ordinary clients may negotiate another group. |
+| Negotiated | The inspection handshake selected a group. For an imported mesh sample, identify the collector and observation time. |
+| Inventory only | A stored certificate identifies a key without showing its use on a live connection. |
+| Unknown | A timeout left a probe inconclusive. |
+
+Keep key exchange, certificate public key, signature verification, path trust
+and module validation independent. A recognized [certificate identifier](evidence-model.md#supported-certificate-identifiers)
+alone cannot establish trusted authentication.
+
+Report evidence coverage separately from the [readiness score](evidence-model.md#hybrid-kex-readiness-score).
+Preserve the policy and catalog versions with each report and export.
+Document risk inputs, weights and gaps, including exposure, confidentiality
+lifetime, key lifetime, migration effort and evidence confidence. Leave
+ownership and business criticality unknown unless explicitly supplied.
+Never include private keys, full certificates, Secret values, raw traffic,
+tokens or kubeconfig contents.

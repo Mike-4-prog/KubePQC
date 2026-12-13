@@ -1,7 +1,5 @@
 # PostgreSQL scan history
 
-**Development preview.** Chart 0.2.0 supports the documented history options.
-
 The dashboard keeps only the latest report in memory unless you opt in to
 PostgreSQL. CLI reports do not write to the database. The database receives
 the same JSON exposed by `GET /api/report`, including scan issues, versions,
@@ -26,31 +24,41 @@ filters and the database scope are **not access controls**.
 
 ## Set up a local database with Helm
 
-Start with the [development chart reference](../charts/kubepqc/README.md).
-Provision an Opaque Secret through your secret manager in the release
-namespace before enabling history. Use two different high-entropy values.
+The [standard install](operator-guide.md#install-with-helm) needs no database.
+To keep history, provision an Opaque Secret named `kubepqc-db` through your
+secret manager in the release namespace. Use two different high-entropy values.
 
 | Secret key | Consumer |
 | --- | --- |
 | `postgres-password` | PostgreSQL bootstrap administrator |
 | `password` | Restricted `kubepqc` login for the scanner and the database bootstrap script |
 
-Use the Secret name in a values file. Never put credentials in Helm values,
-command-line arguments or a checked-in manifest.
+For a new installation, save these settings in `history.yaml`. Keep credentials
+out of Helm values, command-line arguments and checked-in manifests.
 
 ```yaml
 history:
   enabled: true
   existingSecret: kubepqc-db
-  limit: 100
-  postgres:
-    size: 5Gi
-    storageClass: ""
 ```
 
-The chart creates a single PostgreSQL 17 StatefulSet, a headless Service
-on port 5432, an initialization ConfigMap, a ReadWriteOnce claim and, by
-default, an ingress NetworkPolicy allowing only this release's scanner pods.
+For the [published OCI chart](operator-guide.md#install-from-ghcr-using-oci), run
+
+```sh
+helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0 --skip-crds -f history.yaml
+```
+
+For the repository chart, use `helm install kubepqc ./charts/kubepqc -f history.yaml`
+from the repository root instead.
+
+For an [existing release](operator-guide.md#upgrade-or-remove-the-release),
+merge the history settings into your values file and upgrade the release.
+
+The chart adds a PostgreSQL 17 StatefulSet and headless Service on port
+5432, an initialization ConfigMap and a 5 GiB ReadWriteOnce claim.
+The StatefulSet and Service are named `kubepqc-kubepqc-postgres` in the
+0.2.0 package and `kubepqc-postgres` in the repository chart. By default,
+an ingress NetworkPolicy allows only this release's scanner pods.
 The [official PostgreSQL image](https://hub.docker.com/_/postgres) runs
 as the Alpine postgres user (UID/GID 70), with a read-only root filesystem.
 Use a StorageClass that supports `fsGroup` and allows this user to create
@@ -155,7 +163,10 @@ role passwords in PostgreSQL and update the Secret through your secret manager,
 then restart consumers to reload environment variables. Protect the original
 credentials and take a tested backup before changing versions or storage.
 StatefulSet claims remain by default after uninstall. Reuse the original
-release name, namespace and credentials to reconnect to a retained claim.
+release name, namespace, StatefulSet name and credentials to reconnect to a
+retained claim. The claim name follows `data-<statefulset-name>-0`.
+Before [upgrading from 0.2.0](operator-guide.md#upgrade-or-remove-the-release)
+or reinstalling over an older claim, preserve the old naming settings.
 Do not perform PostgreSQL major upgrades by changing only the image tag.
 
 ## Test against an isolated database

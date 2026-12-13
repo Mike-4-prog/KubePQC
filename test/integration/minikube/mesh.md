@@ -33,8 +33,8 @@ when launched from Bash. Install `pwsh` for your host using Microsoft's
 or [Windows](https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell-on-windows)
 instructions. The CLI and the Helm chart work independently of this runner.
 
-Start with the [installation prerequisites](platforms.md)
-and Go 1.26+. Use a fresh, isolated Minikube profile and active context
+Start with the [lab setup](README.md#lab-setup).
+Use a fresh, isolated Minikube profile and active context
 both named `minikube`, with default injection off. Docker must build Linux
 containers for the same architecture as the Minikube node. The image build
 and initial pulls require registry access.

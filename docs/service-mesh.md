@@ -53,9 +53,9 @@ Use UTC RFC 3339 timestamps. The scanner rejects malformed, incomplete or
 out-of-scope files as a whole and records an issue. It allows historical
 samples and rejects timestamps more than one minute ahead.
 
-With built [console assets](../README.md#build-and-preview), use
+To explore an offline report in the dashboard, run `make web` and then
 `go run ./cmd/kubepqc --serve --mesh-evidence docs/mesh-samples.json`
-to explore an offline report. A file alone never enables Kubernetes access.
+from the repository root. A file alone never enables Kubernetes access.
 Use `--mesh-evidence=-` for one-shot stdin.
 
 For Helm, create a ConfigMap in the **release namespace** with a key named

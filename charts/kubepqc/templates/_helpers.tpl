@@ -2,7 +2,8 @@
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
 {{- end }}
 {{- define "kubepqc.fullname" -}}
-{{- if .Values.fullnameOverride }}{{ .Values.fullnameOverride | trunc 63 | trimSuffix "-" }}{{ else }}{{ printf "%s-%s" .Release.Name (include "kubepqc.name" .) | trunc 63 | trimSuffix "-" }}{{ end }}
+{{- $suffix := default "dashboard" .Values.nameOverride -}}
+{{- default (printf "%s-%s" .Release.Name $suffix) .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
 {{- end }}
 {{- define "kubepqc.labels" -}}
 app.kubernetes.io/name: {{ include "kubepqc.name" . }}
@@ -22,7 +23,12 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" }}
 {{- end -}}
 {{- end }}
 {{- define "kubepqc.postgresName" -}}
-{{- printf "%s-postgres" (include "kubepqc.fullname" . | trunc 54 | trimSuffix "-") -}}
+{{- $base := .Release.Name -}}
+{{- /* Preserve the StatefulSet and PVC names for explicit naming overrides. */ -}}
+{{- if or .Values.fullnameOverride .Values.nameOverride -}}
+{{- $base = include "kubepqc.fullname" . -}}
+{{- end -}}
+{{- printf "%s-postgres" ($base | trunc 54 | trimSuffix "-") -}}
 {{- end }}
 {{- define "kubepqc.postgresSelector" -}}
 app.kubernetes.io/name: postgresql

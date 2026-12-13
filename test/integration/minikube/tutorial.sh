@@ -163,7 +163,7 @@ EOF
   fi
   check_context
   helm install lab ./charts/kubepqc --kube-context=minikube --namespace="$namespace" \
-    --skip-crds --wait --timeout 2m --set image.repository=kubepqc,image.tag=tutorial-scanner,image.pullPolicy=Never \
+    --wait --timeout 2m --set image.repository=kubepqc,image.tag=tutorial-scanner,image.pullPolicy=Never \
     --set scanner.scanInterval=5s,scanner.includeSecrets=false,rbac.updatePolicyStatus="$audit" \
     --set-file scanner.trustedCABundle="$tmp/ca.crt"
   discard_files
@@ -171,7 +171,7 @@ EOF
 
 wait_report() {
   local fixed=$1 score=58 phase=NonCompliant deadline=$((SECONDS + 90)) report rows policy
-  local path="/api/v1/namespaces/$namespace/services/http:lab-kubepqc:http/proxy/api/report"
+  local path="/api/v1/namespaces/$namespace/services/http:lab-dashboard:http/proxy/api/report"
   if [[ $fixed == true ]]; then score=100; phase=Compliant; fi
   while (( SECONDS < deadline )); do
     report=$(lab_kubectl get --raw="$path")

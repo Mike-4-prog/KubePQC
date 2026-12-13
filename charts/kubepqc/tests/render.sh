@@ -3,8 +3,18 @@
 set -euo pipefail
 
 chart=$(cd "$(dirname "$0")/.." && pwd)
+render_release() {
+  local release=$1
+  shift
+  helm template "$release" "$chart" --namespace inspection --include-crds "$@"
+}
 render() {
-  helm template smoke "$chart" --namespace inspection "$@"
+  render_release kubepqc "$@"
+}
+resource() {
+  local header
+  printf -v header 'kind: %s\nmetadata:\n  name: %s\n' "$1" "$2"
+  [[ "$output" == *"$header"* ]] || { echo "Missing resource: $1/$2" >&2; exit 1; }
 }
 contains() {
   grep -Fq -- "$1" <<<"$output" || { echo "Missing template marker: $1" >&2; exit 1; }
@@ -17,10 +27,19 @@ absent() {
 }
 
 output=$(render)
-contains 'kind: Role'
+resource Deployment kubepqc-dashboard
+resource Service kubepqc-dashboard
+resource ServiceAccount kubepqc-dashboard
+resource Role kubepqc-dashboard
+resource RoleBinding kubepqc-dashboard
+resource NetworkPolicy kubepqc-dashboard
+contains 'serviceAccountName: kubepqc-dashboard'
+contains 'type: ClusterIP'
+contains '--include-secrets=false'
+absent 'kubepqc-kubepqc'
+absent 'kind: CustomResourceDefinition'
 contains '--namespace=inspection'
 contains 'path: /readyz'
-contains 'kind: NetworkPolicy'
 contains 'gateway.networking.k8s.io'
 contains 'resources: ["gateways"]'
 absent 'kind: ClusterRole'
@@ -36,7 +55,10 @@ absent 'kind: ValidatingAdmissionPolicy'
 absent '--mesh-evidence'
 absent 'NET_RAW'
 
-output=$(render --set scanner.meshEvidenceConfigMap=lab-routes,scanner.trustedCABundle=ca)
+output=$(render_release lab --set scanner.meshEvidenceConfigMap=lab-routes,scanner.trustedCABundle=ca)
+resource Deployment lab-dashboard
+resource Service lab-dashboard
+resource ConfigMap lab-dashboard-trusted-ca
 contains '--discover'
 contains '--mesh-evidence=/var/run/mesh-evidence/routes.json'
 contains 'name: "lab-routes"'
@@ -114,7 +136,14 @@ absent 'resources: ["secrets"]'
 absent '--namespace='
 
 output=$(render --set history.enabled=true,history.existingSecret=db,scanner.namespace=payments,history.postgres.storageClass=fast)
-contains 'kind: StatefulSet'
+resource Deployment kubepqc-dashboard
+resource StatefulSet kubepqc-postgres
+resource Service kubepqc-postgres
+resource ConfigMap kubepqc-postgres
+resource NetworkPolicy kubepqc-postgres
+contains 'serviceName: kubepqc-postgres'
+[[ $(grep -Fc 'value: "kubepqc-postgres"' <<<"$output") -eq 2 ]]
+absent 'kubepqc-kubepqc'
 contains 'name: wait-for-postgres'
 contains 'pg_isready -q -h "$PGHOST"'
 contains 'name: no-api-token'
@@ -127,6 +156,15 @@ contains '--namespace=payments'
 contains 'key: postgres-password'
 absent 'kind: Secret'
 absent 'KUBEPQC_DATABASE_URL'
+
+# Existing releases can retain their original StatefulSet and data claim.
+output=$(render_release scan --set nameOverride=kubepqc,history.enabled=true,history.existingSecret=db)
+resource Service scan-kubepqc
+resource StatefulSet scan-kubepqc-postgres
+output=$(render --set fullnameOverride=custom,history.enabled=true,history.existingSecret=db)
+resource Deployment custom
+resource Service custom
+resource StatefulSet custom-postgres
 
 output=$(render --set history.enabled=true,history.external=true,history.existingSecret=db)
 contains 'KUBEPQC_DATABASE_URL'
