@@ -1,8 +1,6 @@
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/kubepqc)](https://artifacthub.io/packages/search?repo=kubepqc)
 # KubePQC
 
-<!-- release-version: 0.2.0 -->
-
 KubePQC checks which Kubernetes Services and Ingress hosts support
 **hybrid post-quantum key exchange** in TLS. The dashboard shows which
 endpoints still accept classical connections and which certificates need attention.
@@ -25,8 +23,11 @@ The scanner runs in your cluster with read-only access to that namespace.
 Secret inventory is off. Ingress hosts can resolve outside the cluster.
 KubePQC never exports private keys, raw traffic or Secret values.
 
+**Chart 0.2.0 installs a cluster-wide policy definition and may require administrator access.**
+[Install from a checkout](charts/kubepqc/README.md) for a namespace-only setup.
+
 ```sh
-helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0 --skip-crds --wait
+helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0 --wait
 kubectl port-forward service/kubepqc-kubepqc 8080:8080
 ```
 

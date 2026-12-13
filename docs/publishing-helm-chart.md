@@ -6,10 +6,13 @@ It does not sign artifacts or write release notes.
 
 ## Prepare the release
 
-1. Choose an unused version. Update [version.txt](../version.txt), `version`
-   and `appVersion` in [Chart.yaml](../charts/kubepqc/Chart.yaml), and the
-   `release-version` comments in both the [project](../README.md) and
-   [chart](../charts/kubepqc/README.md) READMEs.
+1. Edit [version.txt](../version.txt) once. Choose an unused version such as
+   `1.2.3` without the `v`. Install the [docs dependencies](../CONTRIBUTING.md#update-the-docs)
+   and run `make sync-version`. This updates chart metadata, install commands,
+   the local image example and the generated site. Commit those changes together.
+   For a separate local website checkout, use `make sync-version WEB_DIR=../kubepqc-web`
+   and verify with `make check-version WEB_DIR=../kubepqc-web`. The website
+   changes stay local. Publish them separately after both packages are available.
 2. Run the [project checks](../CONTRIBUTING.md#before-opening-a-pull-request)
    and the commands below. Inspect the packaged image tag, permissions and
    optional CRDs. Confirm the default install stays in one namespace with
@@ -48,10 +51,9 @@ helm show values oci://ghcr.io/jasperjumelet/charts/kubepqc --version "$version"
 ```
 
 Check the [Artifact Hub listing](https://artifacthub.io/packages/helm/kubepqc/kubepqc).
-After testing the published chart, update the README quick start,
-[install guide](operator-guide.md#install-with-helm) and [storage guide](storage.md).
-Match the version, Service names and port-forward commands. Drop `--skip-crds`
-only once the published chart omits CRDs by default. [Rebuild the site](../CONTRIBUTING.md#update-the-docs).
+Verify the [install commands](operator-guide.md#install-with-helm) against the published
+chart before publishing the website. The tag must match `version.txt` exactly
+with a leading `v`. The workflow never rewrites a tagged commit.
 Include upgrade steps, RBAC and CRD changes, verification results and
 known limitations in the release notes.
 

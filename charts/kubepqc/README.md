@@ -1,7 +1,5 @@
 # KubePQC Helm chart
 
-<!-- release-version: 0.2.0 -->
-
 This chart runs the TLS scanner and dashboard in one Deployment. By default
 it scans the release namespace, waits five minutes between scans and keeps
 only the latest report in memory.
