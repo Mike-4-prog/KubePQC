@@ -1,8 +1,13 @@
 # Minikube validation
 
-Run only in an isolated Minikube environment. The tests have separate
-prerequisites and clean up their own workloads. Installing a mesh or a CRD
-is a separate action that can change cluster-wide behavior.
+Use an isolated, running [Minikube](https://minikube.sigs.k8s.io/docs/start/)
+cluster. Run commands from the repository root. Installing a mesh or a CRD
+can change cluster-wide behavior.
+
+Before each cluster command, run `kubectl config current-context`. Stop
+unless the output is exactly `minikube`. Pass `--context=minikube` to
+kubectl and the scanner, or `--kube-context minikube` to Helm. The scripts
+check the context themselves, including before cleanup.
 
 | Test | What it exercises |
 | --- | --- |
@@ -11,12 +16,23 @@ is a separate action that can change cluster-wide behavior.
 | [Namespace admission](#namespace-admission) | Server-side Pod admission and isolation of a second namespace. |
 | [Certificate inventory](#certificate-inventory) | Seven public certificate fixtures, including an invalid signature. |
 
+## Lab setup
+
+For the TLS and mesh labs, use Git, [Docker](https://docs.docker.com/engine/install/)
+with Linux containers, [kubectl and Helm 3.8+](https://docs.kubepqc.com/#platforms)
+and the Minikube Docker driver. Keep Docker and Minikube on the same CPU
+architecture. Use the default `minikube` profile.
+
+- **TLS on Linux or macOS** requires Bash 3.2+, [jq 1.6+](https://jqlang.org/download/)
+  and OpenSSL.
+- **TLS on Windows** and **mesh tests on all platforms** require
+  [PowerShell 7.4+](https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell).
+  Mesh tests also require Go 1.26+.
+
 ## TLS tutorial
 
-See [Platform setup](platforms.md) for dependencies. Use just
-one of these commands from the repository root for the automated run.
-This builds the demo and scanner images, tests three HTTPS Services,
-remediates two and cleans up its own namespace.
+Choose one command. The script builds the images, tests three HTTPS
+Services, fixes two and deletes the temporary namespace.
 
 Linux and macOS with Bash, jq and OpenSSL
 
@@ -35,11 +51,7 @@ It keeps the namespace available so you can inspect both reports on port 18081.
 
 ## Certificate inventory
 
-This integration test requires Bash, Go and kubectl. Run it from a checkout
-with the dashboard built as described in the [project README](../../../README.md).
-The active Kubernetes context must already be exactly `minikube`. The script
-checks that condition before each Kubernetes action, passes
-`--context=minikube` explicitly and never changes the current context.
+Use Bash, Go 1.26+ and kubectl. The script builds the CLI from this checkout.
 
 ```sh
 bash test/integration/minikube/validate.sh
@@ -81,9 +93,9 @@ the chart. The TLS demo manifests require their own test credentials.
 
 ## Reopen the local console
 
-For an existing Helm release named `kubepqc` in `kubepqc-system`, start a
-loopback-only tunnel. For the standard install, use the [operator guide](../../../docs/operator-guide.md#install-with-helm).
-The [tutorial](tutorial.md) uses its own release and namespace.
+For a repository chart release named `kubepqc` in `kubepqc-system`, start a
+loopback-only tunnel. The [published chart](https://docs.kubepqc.com/#installation)
+and the [tutorial](tutorial.md) use different Service names.
 
 Linux and macOS in Bash
 

@@ -1,7 +1,7 @@
 # Cryptographic evidence model
 
 Use the [operator guide](operator-guide.md#development-dashboard-preview) for a dashboard
-walkthrough and [the comparison](tutorial.md) for sample results. This page
+walkthrough and [the comparison](operator-guide.md#compare-tls-findings) for sample results. This page
 describes the JSON returned by the development scanner.
 
 KubePQC separates endpoint capability evidence from certificate trust evidence.
@@ -40,6 +40,23 @@ uses classical cryptography. A live endpoint serving that same certificate
 can be `Hybrid-Required`. Use `source`, `resource` and the individual checks
 before comparing rows. Never aggregate `summary.quantumVulnerable` as a
 count of vulnerable network paths.
+
+## Scan scheduling
+
+The scanner checks explicit endpoints first. Kubernetes discovery requests
+pages of 100 objects and queues probes for the targets it finds. One
+EndpointSlice task may check multiple addresses and ports. The scanner
+skips duplicate tasks for the same source and target.
+
+In `scan`, check `scheduled`, `completed`, `deduped` and `canceled` alongside
+`issues`. Cancellation stops new work and keeps only completed evidence.
+The next scan starts after the previous one finishes and the
+[configured interval](operator-guide.md#probing-and-admission) elapses.
+
+A timeout or temporary network error during inspection gets one retry by
+default. Restricted offers are never retried. The `errorCategory` field
+can report `timeout`, `dns`, `connection-refused`, `tls-handshake`,
+`canceled` or `network`.
 
 ## Hybrid KEX readiness score
 
@@ -129,8 +146,7 @@ only. Inspect the leaf public key and transport separately.
 `post-quantum` is reserved for recognized PQC algorithms supported
 by the active Go X.509 parser. `unsupported` means the OID is a standardized
 post-quantum algorithm that KubePQC recognizes but the active Go X.509 parser
-does not fully implement. See the [complete identifier table](slh-dsa-interoperability.md)
-for ML-KEM, ML-DSA, SLH-DSA and HashSLH-DSA. `unknown` is an
+does not fully implement. `unknown` is an
 unrecognized OID and is never treated as either classical or post-quantum.
 
 To avoid overloading that legacy status, every public-key and signature
@@ -144,24 +160,42 @@ Recognized ML-KEM, ML-DSA and SLH-DSA families carry NIST algorithm references
 to FIPS 203, 204 and 205 respectively. The report records `nistCatalogVersion`.
 See [NIST alignment](nist-alignment.md) for the limits of these mappings.
 
+### Supported certificate identifiers
+
+The scanner follows the X.509 algorithm profiles below. All identifiers in
+the table start with `2.16.840.1.101.3.4`.
+
+| Profile | Suffix | Observation |
+| --- | --- | --- |
+| [ML-KEM, RFC 9935](https://www.rfc-editor.org/rfc/rfc9935.html#section-3) | `.4.1` through `.4.3` | ML-KEM-512, -768 or -1024 subject public key. CIRCL checks the encapsulation key length and encoding. |
+| [ML-DSA, RFC 9881](https://www.rfc-editor.org/rfc/rfc9881.html#section-2) | `.3.17` through `.3.19` | ML-DSA-44, -65 or -87 public key or pure signature. HashML-DSA is excluded from PKIX. |
+| [SLH-DSA, RFC 9909](https://www.rfc-editor.org/rfc/rfc9909.html#section-3) | `.3.20` through `.3.31` | Twelve pure SHA2 and SHAKE profiles, each using an empty context. |
+| [HashSLH-DSA, RFC 9909](https://www.rfc-editor.org/rfc/rfc9909.html#section-4) | `.3.35` through `.3.46` | Twelve prehashed profiles with an empty context and OID-selected SHA-256, SHA-512, SHAKE128 or SHAKE256. |
+
 ### ML-DSA verification and X.509 compatibility
 
-KubePQC verifies pure ML-DSA-44, ML-DSA-65, and ML-DSA-87 certificate
-signatures with the matching issuer public key, using the FIPS 204 parameter
-set named by the certificate signature OID. `verified` means that signature
-math succeeded for the supplied certificate bytes. This cannot establish
-chain trust, certificate validity, name constraints, or FIPS 140-3 module
-validation. `invalid` means the bytes failed that check. `unsupported` means
-the algorithm was recognized but its issuer key, chain material, or encoding
-did not permit the ML-DSA check. Classical signatures remain verified only by
-the Go X.509 path validator.
+KubePQC checks up to 32 certificates in leaf-first order, at most 256 KiB
+DER each. A signature check requires matching inner and outer identifiers,
+absent PQC parameters, byte-aligned keys and signatures, and the correct
+sizes for the parameter set.
 
-The bundled Go 1.27 build can negotiate ML-DSA TLS and validate ML-DSA
-paths when supported by its selected crypto module. Older builds can lack
-that capability. CIRCL checks individual signatures independently. A peer
-that fails during TLS negotiation may expose no certificate at all. The
-[certificate profiles](slh-dsa-interoperability.md) include ML-KEM public
-keys, pure ML-DSA, pure SLH-DSA and HashSLH-DSA.
+CIRCL verifies the exact `TBSCertificate` bytes using the next certificate's
+key when the encoded issuer and subject match and the algorithms agree.
+The final certificate can be self-issued. The `issuer` field identifies
+`next` or `self`.
+
+| Signature result | Meaning |
+| --- | --- |
+| `verified` | This signature verified with the supplied key. Check path trust and hostname separately. |
+| `invalid` | This signature failed verification with the supplied key. |
+| `unsupported` | The scanner recognized the algorithm but could not check the signature. Check encoding, issuer and chain order. |
+
+The Go X.509 verifier handles classical signatures and path trust. Go 1.27
+can negotiate ML-DSA TLS and validate ML-DSA paths when the selected crypto
+module supports it. Older builds may lack that support. KubePQC can check
+SLH-DSA signatures offline even when live TLS authentication is unavailable.
+A failed TLS handshake may expose no certificate. KubePQC does not check
+revocation or establish FIPS 140-3 module validation.
 
 ## Live TLS probes
 

@@ -1,109 +1,85 @@
 # Contributing to KubePQC
 
-Thanks for helping improve KubePQC. Contributions are accepted under the
-[Apache-2.0 license](LICENSE). By opening a pull request, you agree that your
-contribution may be distributed under that license.
+Fork the repository and make a focused branch from `main`. Open an issue
+first for a new feature, evidence claim, API permission, CRD field or
+external integration. Explain who needs it, what access it needs and how
+you'll test it. [Report vulnerabilities privately](SECURITY.md).
 
-## Before you start
+## Build and preview
 
-- Search existing issues and pull requests before opening a new one.
-- For a significant feature or a change to the evidence model, open an issue
-  first. Describe the user problem, proposed evidence, privacy impact, and how
-  it will be tested.
-- Never include private keys, bearer tokens, kubeconfigs, Secret values, raw
-  traffic, or real customer endpoints in issues, commits, tests, or logs.
-- Report security vulnerabilities under [SECURITY.md](SECURITY.md), not in a
-  public issue.
+Use Go 1.26+ (1.27 for all TLS features), Node.js 22 and npm.
+Run `make build` from the repository root. To try the dashboard with
+sample data, run `npm --prefix web run preview` and open
+[localhost:4187](http://127.0.0.1:4187/). Stop it with Ctrl+C.
 
-If you are new to the project, read the [contributor guide](docs/CONTRIBUTOR-GUIDE.md)
-first. It maps the repository and identifies intentionally scoped first
-contributions.
-
-## Fork and branch workflow
-
-Contributions are made through pull requests to `main`; do not push directly to
-the upstream `main` branch. Fork the repository in GitHub, then create a
-focused branch from the current upstream `main` branch:
+If you have a local TLS server on port 8443, try the CLI without a cluster.
+Add `--ca-file` for a private CA.
 
 ```sh
-git clone https://github.com/YOUR-USERNAME/kubepqc.git
-cd kubepqc
-git remote add upstream https://github.com/jasperjumelet/kubepqc.git
-git fetch upstream
-git switch --create feat/short-description upstream/main
+bin/kubepqc --endpoint localhost:8443 --output text
 ```
 
-Use one of these branch prefixes:
+Keep `--endpoint` when adding `--serve` for a local dashboard. On its own,
+`--serve` enables Kubernetes discovery across all namespaces, including Secrets.
 
-- `feat/` for a user-facing capability
-- `fix/` for a defect correction
-- `docs/` for documentation-only work
-- `test/` for test-only work
-- `chore/` for maintenance work
+## Where to make changes
 
-Make focused commits with imperative subjects, then push your branch to your
-fork:
+- **Scanner** — `cmd/kubepqc` discovers targets and schedules checks.
+  `internal/tlsprobe` tests handshakes and `internal/certinventory` checks
+  certificates. Keep new discovery adapters separate and independently testable.
+- **Reports** — `internal/evidence`, `internal/assessment` and `internal/report`
+  turn observations into findings. Read the [evidence model](docs/evidence-model.md)
+  and [NIST guidance](docs/nist-alignment.md) before changing a claim or score.
+- **Dashboard** — `web/` builds the React assets embedded in the Go binary.
+  The API serves the latest complete scan. `internal/history` manages
+  optional PostgreSQL snapshots.
+- **Helm** — `charts/kubepqc` holds the templates and defaults. Document
+  every API group, resource and verb in the [RBAC table](charts/kubepqc/README.md#rbac).
+
+## Update the docs
+
+Edit the guides in [docs/](docs/) or the overview in [site/layout.html](site/layout.html).
+Keep section headings in sync with [site/build.py](site/build.py). With Python
+3.10+ in a virtual environment, run the following from the repository root.
 
 ```sh
-git add path/to/changed-file
-git commit -m "Add hybrid probe timeout handling"
-git push --set-upstream origin feat/short-description
+python -m pip install -r site/requirements.txt
+python site/build.py
+python site/build.py --check
 ```
 
-Open a GitHub pull request from your fork branch into
-`jasperjumelet/kubepqc:main`. Explain the problem, the outcome, the validation
-performed, and any privacy or RBAC implications.
+Preview [docs/index.html](docs/index.html) locally and commit it with the
+sources. GitHub Pages serves `docs/` from `main` at [docs.kubepqc.com](https://docs.kubepqc.com/).
 
-Before requesting review, bring a long-lived branch up to date with `main`:
+## Before opening a pull request
 
-```sh
-git fetch upstream
-git rebase upstream/main
-git push --force-with-lease
-```
-
-Use `--force-with-lease` only on your own fork branch; it protects against
-overwriting commits that you do not have locally.
-
-## Development workflow
-
-KubePQC requires Go 1.26 or newer. Use Go 1.27 for the full TLS feature set and Node 22 to build the console. Make a focused branch, write or update
-tests with the behaviour, and run the checks below before opening a pull
-request:
+Add tests for changed behavior. Format changed Go files with `gofmt`, then run
 
 ```sh
-make web
-(cd web && npm test)
-gofmt -w cmd internal
+make check-version
+make test
 go vet ./...
-go test ./...
-helm lint charts/kubepqc
-helm template kubepqc charts/kubepqc >/dev/null
 ```
 
-Unit tests must not require a Kubernetes cluster or external network. The
-optional integration suite is Minikube-only; read [AGENTS.md](AGENTS.md) and
-run it only when `kubectl config current-context` outputs exactly `minikube`:
+For chart changes, also run `make helm-lint` and
+`bash charts/kubepqc/tests/render.sh`. Unit tests must work offline without
+a cluster. Optional [integration tests](test/integration/minikube/README.md)
+are restricted to the `minikube` context. Follow the [cluster safety rules](AGENTS.md#kubernetes-safety-minikube-only).
 
-```sh
-bash test/integration/minikube/validate.sh
-```
+Use synthetic examples. Never log or share private keys, Secret values,
+raw traffic, tokens, kubeconfigs or customer endpoints. Explain what each
+new check proves and what remains unknown. A hybrid-only handshake shows
+capability. Ordinary clients may negotiate a different group.
 
-## Pull-request expectations
+## Review and governance
 
-- Keep each pull request small and explain the user-facing outcome.
-- Add tests for changed behaviour and update docs, values, RBAC comments, and
-  CRD schemas when applicable.
-- Preserve least-privilege RBAC. Document every Kubernetes API resource and
-  verb added.
-- Explain what evidence a scanner result proves and what it does not prove.
-  A forced hybrid handshake demonstrates capability, not the default handshake.
-- Do not add external telemetry or network egress without explicit discussion.
-- One maintainer approval and passing required checks are needed before merge.
+Use a `feat/`, `fix/`, `docs/`, `test/` or `chore/` branch and imperative commit
+subjects. Open a pull request against `main` with the outcome, tests and permission
+changes. Merge requires passing checks and one maintainer approval.
+Maintainers review changes, decide by consensus and [manage releases](docs/publishing-helm-chart.md).
+The owner resolves disagreements. Maintainers invite new members based on
+sustained contributions.
 
-## Commit and review style
-
-Use imperative commit subjects such as `Add Gateway API discovery`. Reviewers
-may ask for a test, a narrower permission, or clearer security wording. Please
-be respectful and assume good intent; the [Code of Conduct](CODE_OF_CONDUCT.md)
-applies to all project spaces.
+The [Code of Conduct](CODE_OF_CONDUCT.md) applies throughout the project.
+By submitting a pull request you agree to distribute your contribution
+under [Apache 2.0](LICENSE).

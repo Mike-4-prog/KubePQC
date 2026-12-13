@@ -5,48 +5,39 @@ key exchange and which still let classical clients connect.
 
 - [Install with Helm](#install-with-helm)
 - [Read a scan](#read-a-scan)
+- [Compare TLS findings](#compare-tls-findings)
 - [Disable classical fallback](#remediate-and-enforce-hybrid-tls)
 - [Helm values](#helm-values)
 - [Troubleshoot or uninstall](#operate-and-troubleshoot)
 
 ## Install with Helm
 
-Use [Helm 3.8+ and kubectl](platforms.md) in a namespace you have permission
-to scan. Choose one method below. Both use the current namespace. To scan
-another existing namespace, add the same `-n payments` to both commands,
-replacing `payments` with its name.
+Use [Helm 3.8+ and kubectl](#tool-setup) in a namespace you have permission
+to scan. Choose one installation method. To use another existing namespace,
+add `-n payments` to both commands, replacing `payments` with its name.
+
+The scanner and dashboard share one Deployment. By default, the scanner
+has read-only access to the release namespace. Secret inventory, policy
+audits and [scan history](storage.md) are off. Ingress hostnames can resolve
+outside the cluster.
 
 ### Install from GHCR using OCI
 
-Helm pulls the chart directly from GitHub Container Registry (GHCR).
-You can skip the source checkout, `helm repo add` and Artifact Hub.
+Helm pulls version 0.2.0 from GitHub Container Registry.
+`--skip-crds` skips the cluster-wide policy definition.
 
 ```sh
-helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0 --skip-crds
-```
-
-Once the dashboard Pod is running, forward the 0.2.0 Service to localhost.
-
-```sh
+helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0 --skip-crds --wait
 kubectl port-forward service/kubepqc-kubepqc 8080:8080
 ```
 
-The `--version` flag pins the chart so the Service name matches the
-port-forward. On 0.2.0, `--skip-crds` leaves out the cluster-wide policy
-definition.
-
 ### Install from this repository
 
-From the [repository root](https://github.com/jasperjumelet/KubePQC),
-install with the defaults. This chart leaves out the optional policy CRD.
+Run these commands from the [repository root](https://github.com/jasperjumelet/KubePQC).
+The development chart uses a different Service name and omits the CRD by default.
 
 ```sh
-helm install kubepqc ./charts/kubepqc
-```
-
-Once the Pod is running, forward the new dashboard Service.
-
-```sh
+helm install kubepqc ./charts/kubepqc --wait
 kubectl port-forward service/kubepqc-dashboard 8080:8080
 ```
 
@@ -61,11 +52,24 @@ In the `default` namespace, try `kubernetes.default.svc`.
 [check for classical fallback](#remediate-and-enforce-hybrid-tls).
 Ctrl+C stops forwarding and leaves the scanner running.
 
-Both installs run the scanner and dashboard in one Deployment with an
-internal Service, an ingress NetworkPolicy and read-only access in the
-release namespace. Secret inventory, cluster-wide discovery, policy audits
-and [PostgreSQL history](storage.md) are off by default. Ingress hostnames
-can resolve outside the cluster.
+## Tool setup
+
+Install [Helm 3.8 or later](https://helm.sh/docs/intro/install/) and
+kubectl for [macOS](https://kubernetes.io/docs/tasks/tools/install-kubectl-macos/),
+[Linux](https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/) or
+[Windows](https://kubernetes.io/docs/tasks/tools/install-kubectl-windows/).
+
+### Check your tools
+
+```sh
+helm version --short
+kubectl version --client
+kubectl config current-context
+```
+
+Confirm the current context points to the intended cluster before
+[installing KubePQC](#install-with-helm). Helm needs access to `ghcr.io`
+to pull the published chart. The cluster needs access to the scanner image.
 
 ## Read a scan
 
@@ -97,12 +101,39 @@ connected, even though the TLS 1.2 test failed. The next step is to
 | Report field | What a true value means |
 | --- | --- |
 | `hybridKexSupported` | The endpoint accepted a separate hybrid-only offer. Ordinary traffic may use a different group. |
-| `classicalKexFallback` | A TLS 1.3 client offering only X25519 and P-256 connected. |
+| `classicalKexFallback` | A TLS 1.3 client offering only classical groups connected. |
 | `tls12Fallback` | A TLS 1.2 client connected. |
 
 A missing field is inconclusive. Confirm explicit rejection before relying on
 **Hybrid required**.
-[Compare three sample results](tutorial.md) to see the difference.
+[Compare three sample results](#compare-tls-findings) to see the difference.
+
+## Compare TLS findings
+
+Two servers can negotiate the same hybrid group and still treat older clients
+differently. Explore these sample results without installing anything.
+
+### Before the change
+
+| Service | Reported posture | Negotiated group | Hybrid accepted | Classical TLS 1.3 fallback | TLS 1.2 fallback |
+|---|---|---|---|---|---|
+| `legacy` | `Quantum-Vulnerable` | `X25519` | No | Yes | Yes |
+| `transition` | `Hybrid-Ready` | `X25519MLKEM768` | Yes | Yes | No |
+| `strict` | `Hybrid-Required` | `X25519MLKEM768` | Yes | No | No |
+
+Both **transition** and **strict** negotiated hybrid key exchange with the
+scanner. Only **transition** also accepted a classical TLS 1.3 client.
+Disabling TLS 1.2 alone left that path open.
+
+### After the change
+
+Enable hybrid support on **legacy** first. Then [require hybrid key exchange](#remediate-and-enforce-hybrid-tls)
+on **legacy** and **transition**. All three should now accept the hybrid
+offer and reject both fallback offers. Their certificate keys, signatures
+and trust can still differ.
+
+In your [report](#read-a-scan), compare the same host and port before and
+after the rollout. A timeout leaves the result unresolved.
 
 ## Remediate and enforce hybrid TLS
 
@@ -312,6 +343,10 @@ helm status kubepqc
 kubectl get pods -l app.kubernetes.io/instance=kubepqc
 ```
 
+The dashboard also serves `/api/report`, `/api/history`, `/api/history/{id}`,
+`/metrics`, `/readyz` and `/healthz`. Use an authenticated proxy for shared
+access. Anyone with dashboard access can read the entire scan.
+
 - **Artifact Hub tracking warning?** Check that GHCR serves the chart with
   `helm show chart oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0`.
   If it returns the chart details, you can [install directly from GHCR](#install-from-ghcr-using-oci).
@@ -410,7 +445,8 @@ inventory** for skipped Services, Gateway configuration and mesh enrollment.
 **Refresh report** retrieves the latest result without starting a new scan.
 The latest view also polls every 15 seconds. With [history](storage.md)
 enabled, use **Latest scan** to compare saved snapshots. **Export JSON**
-includes findings hidden by the current filters.
+includes findings hidden by the current filters. Treat exports as sensitive
+inventory.
 
 ### Interpret the evidence
 
@@ -433,7 +469,7 @@ Check `certTrusted` for the scanner's view of hostname and path trust.
 Check the leaf key, each issuer signature and the chosen path separately.
 A classical certificate can coexist with strict hybrid KEX. Coordinate
 signature migration with the issuer and relying clients. See the
-[certificate profiles](slh-dsa-interoperability.md) and
+[certificate profiles](evidence-model.md#supported-certificate-identifiers) and
 [NIST claim boundaries](nist-alignment.md).
 
 For `Mesh-Observed`, inspect the source. `service-mesh` means an Istio or
