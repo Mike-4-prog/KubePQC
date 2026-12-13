@@ -69,12 +69,12 @@ under `kubepqc:tutorial-demo` and `kubepqc:tutorial-scanner`. Omit the build fla
 both images from this checkout are already loaded. The Pods use `Never` as
 their pull policy. The script leaves these images available for the next run.
 
-If the [PQCTransportPolicy CRD](../../../charts/kubepqc/crds/security.kubepqc.io_pqctransportpolicies.yaml)
+If the [PQCTransportPolicy CRD](../../../charts/kubepqc/files/security.kubepqc.io_pqctransportpolicies.yaml)
 is already installed, you can append `--audit-policy` in Bash or
 `-AuditPolicy` in PowerShell to the deploy or automated run command.
 This additionally checks the CRD, creates the namespaced `strict`
 audit policy and grants the scanner `list` on policies and `update` on their
-status. Helm skips CRD installation in this lab. The audit should read
+status. The chart leaves CRD installation to the administrator. The audit should read
 `NonCompliant` before remediation and `Compliant` afterwards.
 
 Helm installs release `lab` with a five-second interval between scans.
@@ -91,7 +91,7 @@ Linux VM, also set up [SSH forwarding](platforms.md#other-unix-systems).
 ```bash
 if [[ "$(kubectl config current-context)" == minikube ]]; then
   kubectl --context=minikube -n kubepqc-tutorial port-forward \
-    --address=127.0.0.1 service/lab-kubepqc 18081:8080
+    --address=127.0.0.1 service/lab-dashboard 18081:8080
 else
   echo "Minikube only" >&2
 fi
@@ -99,7 +99,7 @@ fi
 ```powershell
 $context = kubectl config current-context
 if ($LASTEXITCODE -ne 0 -or $context -cne 'minikube') { throw 'Minikube only' }
-kubectl --context=minikube -n kubepqc-tutorial port-forward --address=127.0.0.1 service/lab-kubepqc 18081:8080
+kubectl --context=minikube -n kubepqc-tutorial port-forward --address=127.0.0.1 service/lab-dashboard 18081:8080
 ```
 
 ## 2. Compare the three Services

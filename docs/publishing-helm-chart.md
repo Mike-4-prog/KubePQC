@@ -1,7 +1,7 @@
 # Publishing the Helm chart
 
 This page is for maintainers. To install the published release, follow the
-[operator guide](operator-guide.md#install-version-011). Published charts use OCI in GitHub
+[OCI install guide](operator-guide.md#install-from-ghcr-using-oci). Published charts use OCI in GitHub
 Container Registry. A consumer needs the image and chart from the same
 release.
 
@@ -54,11 +54,26 @@ helm show chart oci://ghcr.io/jasperjumelet/charts/kubepqc --version "$version"
 helm show values oci://ghcr.io/jasperjumelet/charts/kubepqc --version "$version"
 ```
 
-Check the published defaults, including scope, Secret permissions and
-disabled-by-default admission. Rehearse a Minikube installation using the
+Check that the default install creates `kubepqc-dashboard`, stays in one
+namespace and installs no CRDs, Secret permissions or admission policies.
+With bundled history, check `kubepqc-postgres` and the retained claim on
+upgrade. Rehearse a Minikube installation using the
 [repository guard](../AGENTS.md). Test the [installation](operator-guide.md#install-with-helm)
 with the candidate version and explicit Minikube context flags. Update
-the guide's version pin, RBAC steps and dashboard examples once published. Publish release notes with upgrade steps,
+the OCI version, Service names and port-forward commands in both READMEs,
+the operator guide and the storage guide together. Drop `--skip-crds` once
+the published chart leaves policy definitions out of the default install.
+Publish release notes with upgrade steps,
 RBAC changes, CRD migration guidance and known limitations. Verify the
 [Artifact Hub listing](https://artifacthub.io/packages/helm/kubepqc/kubepqc)
 once indexed.
+
+## Artifact Hub tracking warnings
+
+[Artifact Hub indexes the OCI chart](https://artifacthub.io/docs/topics/repositories/helm-charts/#oci-support).
+Helm downloads it directly from GHCR. If tracking fails, check the version
+with `helm show chart` above and open the repository's tracking errors log
+in Artifact Hub. The registered URL should include the chart name,
+`oci://ghcr.io/jasperjumelet/charts/kubepqc`. A successful pull verifies
+registry access. The warning clears after Artifact Hub processes the
+repository successfully.

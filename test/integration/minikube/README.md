@@ -82,15 +82,15 @@ the chart. The TLS demo manifests require their own test credentials.
 ## Reopen the local console
 
 For an existing Helm release named `kubepqc` in `kubepqc-system`, start a
-loopback-only tunnel. The operator guide and tutorial use different release
-names and namespaces. Use their own port-forward commands for those cases.
+loopback-only tunnel. For the standard install, use the [operator guide](../../../docs/operator-guide.md#install-with-helm).
+The [tutorial](tutorial.md) uses its own release and namespace.
 
 Linux and macOS in Bash
 
 ```bash
 if current=$(kubectl config current-context) && [[ $current == minikube ]]; then
   kubectl --context=minikube -n kubepqc-system port-forward \
-    --address=127.0.0.1 service/kubepqc-kubepqc 18080:8080
+    --address=127.0.0.1 service/kubepqc-dashboard 18080:8080
 else
   echo "Stopped. Only minikube is supported." >&2
 fi

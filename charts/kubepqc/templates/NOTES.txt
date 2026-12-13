@@ -1,0 +1,6 @@
+Once the dashboard Pod is running, start a local port-forward.
+
+  kubectl -n {{ .Release.Namespace }} port-forward service/{{ include "kubepqc.fullname" . }} 8080:{{ .Values.service.port }}
+
+Visit http://127.0.0.1:8080/ and keep this terminal open.
+The dashboard has no built-in authentication. Keep it private.

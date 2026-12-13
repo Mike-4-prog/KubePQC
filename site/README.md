@@ -8,8 +8,8 @@ External links still need an internet connection.
 
 ## Edit the site
 
-- Update [the operator guide](../docs/operator-guide.md) for the published
-  Artifact Hub installation, first scan, proxy settings and Helm reference.
+- Update [the operator guide](../docs/operator-guide.md) for the direct
+  GHCR (OCI) and local Helm installs, first scan, proxy settings and Helm reference.
   Check the published chart and image before changing the version pin.
   Keep its `##` headings in sync with `PAGES` in [build.py](build.py).
 - Edit [the tutorial](../docs/tutorial.md) and the other public guides in

@@ -140,12 +140,12 @@ function Install-LabScanner([string]$Issuer) {
         rbac = @{updatePolicyStatus = [bool]$AuditPolicy}
     }
     Assert-Minikube
-    $values | ConvertTo-Json | helm install lab "$root/charts/kubepqc" --kube-context=minikube --namespace=$Namespace --skip-crds --wait --timeout 2m -f -
+    $values | ConvertTo-Json | helm install lab "$root/charts/kubepqc" --kube-context=minikube --namespace=$Namespace --wait --timeout 2m -f -
     if ($LASTEXITCODE -ne 0) { throw 'Helm installation failed.' }
 }
 
 function Wait-LabReport([bool]$Remediated, [bool]$CheckPolicy) {
-    $path = "/api/v1/namespaces/$Namespace/services/http:lab-kubepqc:http/proxy/api/report"
+    $path = "/api/v1/namespaces/$Namespace/services/http:lab-dashboard:http/proxy/api/report"
     $deadline = [DateTime]::UtcNow.AddSeconds(90)
     do {
         $report = Invoke-LabKubectl get --raw=$path | ConvertFrom-Json

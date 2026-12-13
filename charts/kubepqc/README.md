@@ -19,17 +19,49 @@ post-quantum authentication.
 
 ## Install with Helm
 
-Follow the [Artifact Hub quickstart](https://github.com/jasperjumelet/kubepqc/blob/main/docs/operator-guide.md#install-with-helm)
-for the published chart. It includes namespace permissions, the Helm
-command and the first scan on macOS, Linux and Windows.
-Use the [proxy guide](https://github.com/jasperjumelet/kubepqc/blob/main/docs/operator-guide.md#remediate-and-enforce-hybrid-tls)
-to disable classical fallback.
+Choose one method to install in the current namespace with Helm 3.8+.
 
-## Development chart
+### Install from GHCR using OCI
 
-The settings below apply to this checkout and its matching scanner image.
-This chart defaults to **one namespace** with Secret inventory disabled.
-Review RBAC before enabling broader discovery.
+Helm pulls the chart directly from GitHub Container Registry (GHCR).
+You can skip the source checkout, `helm repo add` and Artifact Hub.
+
+```sh
+helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0 --skip-crds
+```
+
+Once the dashboard Pod is running, forward the 0.2.0 Service to localhost.
+
+```sh
+kubectl port-forward service/kubepqc-kubepqc 8080:8080
+```
+
+### Install from this repository
+
+From the repository root, install with the defaults.
+
+```sh
+helm install kubepqc ./charts/kubepqc
+```
+
+Once the Pod is running, forward the new dashboard Service.
+
+```sh
+kubectl port-forward service/kubepqc-dashboard 8080:8080
+```
+
+### Open the dashboard
+
+Keep the terminal open and visit [the dashboard](http://127.0.0.1:8080/).
+The dashboard has no login. Keep it private.
+
+The scanner and dashboard run in one Deployment. The chart creates a
+ClusterIP Service, an ingress NetworkPolicy and [read-only permissions](#rbac)
+in the release namespace. Secret inventory and persistent storage are off.
+Enabling [bundled history](#optional-postgresql) adds a PostgreSQL StatefulSet
+and Service. The repository chart names them `kubepqc-postgres`.
+For existing installations, [check the upgrade instructions](https://github.com/jasperjumelet/kubepqc/blob/main/docs/operator-guide.md#upgrade-or-remove-the-release)
+to preserve the original volume.
 
 ## Common settings
 
@@ -103,10 +135,10 @@ The scanner requests TLS Secrets with a type selector, but Kubernetes
 `list` allows reading **all Secret contents in scope**. This includes database
 credentials if the release namespace is in scope. Keep inventory disabled
 where that access is inappropriate. The database pod mounts no API token.
-The supplied audit CRD is a cluster-wide definition for namespaced policies.
-Omit `--skip-crds` on a fresh install
-when the installer should create that definition. For an existing release,
-install or update it separately before enabling `rbac.updatePolicyStatus`.
+The repository chart leaves the cluster-wide policy definition out of the
+install. The OCI command above uses `--skip-crds` for the same result on
+0.2.0. For audits, have an administrator install the [optional policy CRD](files/security.kubepqc.io_pqctransportpolicies.yaml)
+once before enabling `rbac.updatePolicyStatus`.
 
 The optional [admission profile](../../docs/namespace-enforcement.md)
 requires Kubernetes 1.30+ and installer access to cluster-scoped
@@ -125,7 +157,6 @@ Add these settings to the release values file.
 history:
   enabled: true
   existingSecret: kubepqc-db
-  limit: 100
 ```
 
 The bundled PostgreSQL 17 instance uses a single PVC, SCRAM and an internal
@@ -137,9 +168,9 @@ rotation, backups and recovery.
 
 ## Dashboard and metrics
 
-Use a loopback-only port-forward to the release Service on port 8080. The application also serves `/api/report`,
+The dashboard Service also serves `/api/report`,
 `/api/history`, `/api/history/{id}`, `/metrics`, `/readyz` and `/healthz`.
-No authentication is built in. Keep it private or use an authenticated proxy.
+Use an authenticated proxy for shared access.
 Review all policies selecting these pods because ingress grants are additive.
 
 ## Links and support

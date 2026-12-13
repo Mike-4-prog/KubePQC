@@ -24,6 +24,21 @@ No Kubernetes cluster is required for those checks. Integration validation is
 optional and is restricted to the `minikube` context; follow
 [AGENTS.md](../AGENTS.md) exactly before running it.
 
+## Run the CLI locally
+
+After `make build`, inspect an authorized local TLS service without
+Kubernetes access and open [the dashboard](http://127.0.0.1:8080/).
+
+```sh
+bin/kubepqc --serve --endpoint localhost:8443
+```
+
+Supply `--ca-file` for a private root. Do not pass passwords, raw IP addresses
+or URL paths. Omit `--serve` for JSON or add `--output text` for a summary.
+Partial Kubernetes scans print the report and exit nonzero. A negative
+finding alone does not cause a nonzero exit. CLI discovery defaults to all
+namespaces with Secret inventory enabled. Restrict its scope explicitly.
+
 ## Repository map
 
 | Area | Responsibility |

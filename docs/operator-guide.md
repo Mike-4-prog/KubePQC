@@ -11,38 +11,61 @@ key exchange and which still let classical clients connect.
 
 ## Install with Helm
 
-Install chart version `0.2.0` from Artifact Hub. The chart creates the
-namespace-scoped permissions required for the scan.
+Use [Helm 3.8+ and kubectl](platforms.md) in a namespace you have permission
+to scan. Choose one method below. Both use the current namespace. To scan
+another existing namespace, add the same `-n payments` to both commands,
+replacing `payments` with its name.
 
-### 1. Install in one namespace
+### Install from GHCR using OCI
 
-Use [Helm and kubectl](platforms.md) on macOS, Linux or Windows with your
-intended cluster selected. Replace `default` with an existing namespace
-containing a TLS Service or Ingress you have permission to scan.
-
-```sh
-helm install scan oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0 -n default --skip-crds --wait
-```
-
-Helm creates the scanner's ServiceAccount, Role and RoleBinding in that
-namespace. The scanner can list inventory there without access to Secrets
-or other namespaces. `--skip-crds` skips the cluster-wide policy definition.
-Ingress hostnames can resolve outside the cluster.
-
-### 2. Open the dashboard
+Helm pulls the chart directly from GitHub Container Registry (GHCR).
+You can skip the source checkout, `helm repo add` and Artifact Hub.
 
 ```sh
-kubectl -n default port-forward service/scan-kubepqc 8080:8080
+helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0 --skip-crds
 ```
+
+Once the dashboard Pod is running, forward the 0.2.0 Service to localhost.
+
+```sh
+kubectl port-forward service/kubepqc-kubepqc 8080:8080
+```
+
+The `--version` flag pins the chart so the Service name matches the
+port-forward. On 0.2.0, `--skip-crds` leaves out the cluster-wide policy
+definition.
+
+### Install from this repository
+
+From the [repository root](https://github.com/jasperjumelet/KubePQC),
+install with the defaults. This chart leaves out the optional policy CRD.
+
+```sh
+helm install kubepqc ./charts/kubepqc
+```
+
+Once the Pod is running, forward the new dashboard Service.
+
+```sh
+kubectl port-forward service/kubepqc-dashboard 8080:8080
+```
+
+### Open the dashboard
 
 Keep the terminal open and visit [the dashboard](http://127.0.0.1:8080/).
-It has no login, so keep access private. Open **Scan details** to confirm
+There is no login, so keep access private. Open **Scan details** to confirm
 the namespace, then search for a Service and check **TLS inspection**.
-If you chose `default`, try `kubernetes.default.svc`.
+In the `default` namespace, try `kubernetes.default.svc`.
 
 [Explore the dashboard](#development-dashboard-preview) or
 [check for classical fallback](#remediate-and-enforce-hybrid-tls).
-Ctrl+C stops forwarding. The scanner keeps running.
+Ctrl+C stops forwarding and leaves the scanner running.
+
+Both installs run the scanner and dashboard in one Deployment with an
+internal Service, an ingress NetworkPolicy and read-only access in the
+release namespace. Secret inventory, cluster-wide discovery, policy audits
+and [PostgreSQL history](storage.md) are off by default. Ingress hostnames
+can resolve outside the cluster.
 
 ## Read a scan
 
@@ -50,10 +73,11 @@ For the first scan, see the [dashboard tour](#development-dashboard-preview).
 
 ### Find an endpoint
 
-On **Overview**, select **All statuses** and search for your Service or
-Ingress hostname. Check the target and port. The **Trust** column concerns
-the certificate. **Evidence** describes the handshake checks. Select
-**Hybrid ready** to find endpoints that still allow fallback.
+On **Cluster overview**, search for your Service or Ingress hostname.
+Select the resource to check its target and port. **TLS inspection** shows
+the handshake results. **Certificate trust** covers the certificate path.
+To find endpoints that support hybrid exchange and still allow fallback,
+select **Hybrid-Ready** under **TLS posture**.
 
 For the exact results, open the [JSON report](http://127.0.0.1:8080/api/report)
 and find the same target under `findings`. Here is an example for one Service.
@@ -200,28 +224,15 @@ cover the offers tested. Certificate signatures and trust remain separate.
 
 ## Helm values
 
-Check the values for the version you installed. This command prints the
-0.2.0 defaults.
+To inspect the [published OCI chart](#install-from-ghcr-using-oci), run
 
 ```sh
 helm show values oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0
 ```
 
-### Chart 0.2.0
-
-| Key | Chart default | First install |
-| --- | --- | --- |
-| `scanner.namespace` | Empty, uses the release namespace | `default` |
-| `rbac.clusterWide` | `false` | `false` |
-| `scanner.scanInterval` | `5m` | `5m` |
-| `scanner.timeout` | `8s` | `8s` per handshake |
-| `scanner.trustedCABundle` | Empty | System roots. Add public CA certificates with `--set-file scanner.trustedCABundle=ca.crt` if needed. |
-
-### Development chart only
-
-The following tables describe the [development chart](../charts/kubepqc/values.yaml).
-Use the matching scanner image. Keep credentials and private keys out of Helm
-values.
+For the [repository chart](../charts/kubepqc/values.yaml) described below,
+use `helm show values ./charts/kubepqc` from the repository root. Keep
+credentials and private keys out of Helm values.
 
 ### Image, identity and scope
 
@@ -232,8 +243,8 @@ values.
 | `image.pullPolicy` | `IfNotPresent` | Use `Never` for a preloaded local image or `Always` for a registry lookup on each start. |
 | `image.pullSecrets` | `[]` | Registry Secret references such as `[{name: registry-auth}]` for scanner and bundled database Pods. |
 | `replicaCount` | `1` | Each replica scans independently and keeps its own latest result. Use one per scope. |
-| `nameOverride` | chart name | Optional helper override for the short name and selector labels. Avoid changing selectors on upgrade. |
-| `fullnameOverride` | release name + `-kubepqc` | Optional resource name override. The normal suffix follows `nameOverride`. Update port-forward commands accordingly. |
+| `nameOverride` | unset | Replace the dashboard suffix and app name label. Avoid changing selectors on upgrade. |
+| `fullnameOverride` | unset | Set the exact dashboard name. By default the dashboard uses `<release>-dashboard` and bundled PostgreSQL uses `<release>-postgres`. With either naming override, PostgreSQL appends `-postgres` to the dashboard name. |
 | `serviceAccount.create` | `true` | Create the scanner identity in the release namespace. |
 | `serviceAccount.name` | `""` | Defaults to the full name when creating. Required for an existing account with API credentials. |
 | `rbac.create` | `true` | Create the required roles and bindings. If disabled, provide [equivalent permissions](../charts/kubepqc/README.md#rbac). |
@@ -261,7 +272,7 @@ for an equivalent limited scan.
 | `scanner.retryAttempts` | `1` | 0–5 additional attempts for transient inspection failures. |
 | `scanner.includePodEndpoints` | `false` | List EndpointSlices and attempt TCP connections on advertised ports. Review destination scope and traffic first. |
 | `scanner.meshEvidenceConfigMap` | `""` | Name of an existing release-namespace ConfigMap. Its `routes.json` key supplies one [mesh route sample](service-mesh.md) or an array. Restrict write access. |
-| `scanner.trustedCABundle` | `""` | Additional public PEM roots in a ConfigMap for all scanner TLS probes. |
+| `scanner.trustedCABundle` | `""` | Additional public PEM roots for all TLS probes. Supply a CA certificate with `--set-file scanner.trustedCABundle=ca.crt`. |
 | `scanner.trustClusterCA` | `false` | Add the mounted ServiceAccount CA to all probe roots. Requires the mount. Choose this or a custom bundle. Restart after CA rotation. |
 | `admission.policies` | `[]` | Optional list of [Kubernetes admission policies](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/). Requires Kubernetes 1.30+ and cluster-level installer rights. |
 | `admission.policies[].namespace` | required per entry | One dedicated namespace per entry. Excludes `default`, `kube-*` and the release namespace. |
@@ -294,15 +305,20 @@ for an equivalent limited scan.
 
 ### Check the release
 
-These commands use the namespace selected during installation.
+If you installed with `-n`, use the same namespace flag for each command.
 
 ```sh
-helm status scan -n default
-kubectl -n default get pods
+helm status kubepqc
+kubectl get pods -l app.kubernetes.io/instance=kubepqc
 ```
 
-- **Still starting?** The scanner completes a scan before serving HTTP.
+- **Artifact Hub tracking warning?** Check that GHCR serves the chart with
+  `helm show chart oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0`.
+  If it returns the chart details, you can [install directly from GHCR](#install-from-ghcr-using-oci).
+- **Still starting?** Readiness requires a completed scan.
   Check image pulls, scheduling and access to the selected namespace.
+  If the port-forward reported a pending Pod, retry just the port-forward
+  once the Pod is running.
 - **No findings?** Look for `cluster-discovery` errors. Check the RoleBinding,
   Service DNS, target port and network access.
   Failed Service handshakes can be absent from the report.
@@ -313,13 +329,28 @@ kubectl -n default get pods
 
 ### Upgrade or remove the release
 
-Keep the original scope and RBAC settings on upgrade. Review the target
-version's defaults and permissions first. Check revisions with
-`helm history scan -n default`. To restore a known good revision, use
-`helm rollback scan 1 -n default --wait` with its revision number.
+Keep the original release name, namespace and values on upgrade. If you
+installed as `scan`, use `scan` in place of `kubepqc`. Review changes to
+permissions before upgrading.
 
-Stop forwarding with Ctrl+C and run `helm uninstall scan -n default`.
-Helm removes the scanner's Role and RoleBinding with the release.
+**Upgrading from 0.2.0 with bundled PostgreSQL?** Back up the database.
+If you used the old default names, add `nameOverride: kubepqc` to your
+values to keep the existing dashboard, StatefulSet and data claim. Keep
+any existing name overrides unchanged. A renamed StatefulSet would create
+a new empty volume. See [storage and recovery](storage.md#operation).
+
+For an install made with the defaults in this checkout, upgrade from the
+repository root with `helm upgrade kubepqc ./charts/kubepqc`. Include your
+original values file if you customized the install.
+
+To remove the release, stop forwarding with Ctrl+C and run
+
+```sh
+helm uninstall kubepqc
+```
+
+Helm removes the dashboard and its permissions. Bundled database volumes
+are retained by default.
 
 ## Development dashboard preview
 
