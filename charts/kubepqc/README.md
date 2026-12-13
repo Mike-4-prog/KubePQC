@@ -1,11 +1,11 @@
 # KubePQC
 
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/kubepqc&style=flat-square)](https://artifacthub.io/packages/helm/kubepqc/kubepqc)
-[![Helm chart version](https://img.shields.io/badge/Helm%20Chart-0.2.0-dev-0F1689?style=flat-square&logo=helm&logoColor=white)](https://artifacthub.io/packages/helm/kubepqc/kubepqc)
+[![Helm chart version](https://img.shields.io/badge/Helm%20Chart-0.2.0-0F1689?style=flat-square&logo=helm&logoColor=white)](https://artifacthub.io/packages/helm/kubepqc/kubepqc)
 [![License](https://img.shields.io/badge/License-Apache--2.0-D97706?style=flat-square&logo=apache&logoColor=white)](https://github.com/jasperjumelet/kubepqc/blob/main/LICENSE)
 [![Security policy](https://img.shields.io/badge/Security-Policy-16A34A?style=flat-square&logo=github&logoColor=white)](https://github.com/jasperjumelet/kubepqc/security/policy)
 
-<!-- release-version: 0.2.0-dev -->
+<!-- release-version: 0.2.0 -->
 
 KubePQC is an in-cluster TLS and post-quantum readiness scanner. It discovers
 TLS-relevant Kubernetes resources, performs local TLS capability probes, and

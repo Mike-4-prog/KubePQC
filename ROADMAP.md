@@ -5,7 +5,7 @@ workload, explain the evidence to that team and verify the outcome after a
 rollout. Expanding into host, cloud and identity scanners first would add new
 privileges and ambiguous findings before the Kubernetes workflow is reliable.
 
-## What exists in 0.2.0-dev
+## What exists in 0.2.0
 
 - Periodic, paged Kubernetes discovery, bounded TLS probes, separate evidence
   for the selected group and restricted capability, and explicit coverage gaps.

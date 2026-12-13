@@ -1,6 +1,6 @@
 # KubePQC
 
-<!-- release-version: 0.2.0-dev -->
+<!-- release-version: 0.2.0 -->
 
 KubePQC runs inside Kubernetes and tests TLS connections to Services and
 Ingress hosts. It shows which endpoints support hybrid key exchange and
@@ -8,7 +8,7 @@ which still accept classical TLS 1.3 or TLS 1.2 clients.
 
 ## Get your first scan
 
-1. [Preview the two-command Helm install](docs/operator-guide.md#install-with-helm)
+1. [Install the chart with Helm](docs/operator-guide.md#install-with-helm)
    on macOS, Linux or Windows. The same commands work on an existing cluster
    without a source checkout or local build.
 2. [Open the dashboard](docs/operator-guide.md#read-a-scan) and search for
