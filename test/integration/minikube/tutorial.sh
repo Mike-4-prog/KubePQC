@@ -162,8 +162,9 @@ spec:
 EOF
   fi
   check_context
-  helm install lab ./charts/kubepqc --kube-context=minikube --namespace="$namespace" \
+  helm install lab ./charts/kubepqc --kube-context=minikube --namespace="$namespace" --skip-crds \
     --wait --timeout 2m --set image.repository=kubepqc,image.tag=tutorial-scanner,image.pullPolicy=Never \
+    --set fullnameOverride=lab-dashboard,rbac.clusterWide=false \
     --set scanner.scanInterval=5s,scanner.includeSecrets=false,rbac.updatePolicyStatus="$audit" \
     --set-file scanner.trustedCABundle="$tmp/ca.crt"
   discard_files

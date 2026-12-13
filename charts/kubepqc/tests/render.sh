@@ -30,19 +30,29 @@ output=$(render)
 resource Deployment kubepqc-dashboard
 resource Service kubepqc-dashboard
 resource ServiceAccount kubepqc-dashboard
-resource Role kubepqc-dashboard
-resource RoleBinding kubepqc-dashboard
+contains 'kind: ClusterRole'
+contains 'kind: ClusterRoleBinding'
+contains 'namespace: inspection'
+absent 'kind: Role'
 resource NetworkPolicy kubepqc-dashboard
 contains 'serviceAccountName: kubepqc-dashboard'
 contains 'type: ClusterIP'
 contains '--include-secrets=false'
 absent 'kubepqc-kubepqc'
-absent 'kind: CustomResourceDefinition'
-contains '--namespace=inspection'
+resource CustomResourceDefinition pqctransportpolicies.security.kubepqc.io
+contains 'scope: Namespaced'
+contains 'kind: PQCTransportPolicy'
+if grep -qx 'kind: PQCTransportPolicy' <<<"$output"; then
+  echo 'The default chart must not create an audit policy' >&2
+  exit 1
+fi
+contains '--update-policy-status=false'
+absent 'resources: ["pqctransportpolicies"]'
+absent '--namespace='
 contains 'path: /readyz'
 contains 'gateway.networking.k8s.io'
 contains 'resources: ["gateways"]'
-absent 'kind: ClusterRole'
+absent 'verbs: ["update"]'
 absent 'kind: StatefulSet'
 absent 'wait-for-postgres'
 absent 'KUBEPQC_HISTORY_'
@@ -55,7 +65,29 @@ absent 'kind: ValidatingAdmissionPolicy'
 absent '--mesh-evidence'
 absent 'NET_RAW'
 
-output=$(render_release lab --set scanner.meshEvidenceConfigMap=lab-routes,scanner.trustedCABundle=ca)
+output=$(render_release my-kubepqc)
+resource Deployment kubepqc-dashboard
+resource Service kubepqc-dashboard
+contains 'app.kubernetes.io/instance: my-kubepqc'
+absent 'my-kubepqc-dashboard'
+absent '--namespace='
+
+output=$(render --set rbac.clusterWide=false)
+resource Role kubepqc-dashboard
+resource RoleBinding kubepqc-dashboard
+contains '--namespace=inspection'
+absent 'kind: ClusterRole'
+
+output=$(render --set rbac.updatePolicyStatus=true,scanner.namespace=payments)
+contains '--namespace=payments'
+contains '--update-policy-status=true'
+contains 'namespace: "payments"'
+contains 'resources: ["pqctransportpolicies"]'
+contains 'resources: ["pqctransportpolicies/status"]'
+absent 'kind: ClusterRole'
+absent 'kind: ValidatingAdmissionPolicy'
+
+output=$(render_release lab --set fullnameOverride=lab-dashboard,rbac.clusterWide=false,scanner.meshEvidenceConfigMap=lab-routes,scanner.trustedCABundle=ca)
 resource Deployment lab-dashboard
 resource Service lab-dashboard
 resource ConfigMap lab-dashboard-trusted-ca
@@ -68,7 +100,7 @@ absent 'resources: ["configmaps"]'
 absent 'NET_RAW'
 
 admission="$chart/tests/admission-values.yaml"
-output=$(render --kube-version 1.30.0 -f "$admission")
+output=$(render --set rbac.clusterWide=false --kube-version 1.30.0 -f "$admission")
 contains 'kind: ValidatingAdmissionPolicyBinding'
 contains 'kubernetes.io/metadata.name: "pqc-enforced"'
 contains 'validationActions: [Deny]'
@@ -106,7 +138,7 @@ if two_namespaces pqc-enforced | render --kube-version 1.30.0 -f - >/dev/null 2>
   exit 1
 fi
 
-output=$(render --set scanner.includeSecrets=true,scanner.trustClusterCA=true)
+output=$(render --set rbac.clusterWide=false,scanner.includeSecrets=true,scanner.trustClusterCA=true)
 contains '--ca-file=/var/run/secrets/kubernetes.io/serviceaccount/ca.crt'
 contains 'resources: ["secrets"]'
 absent 'kind: ClusterRole'
@@ -153,11 +185,17 @@ contains 'KUBEPQC_POSTGRES_HOST'
 contains 'automountServiceAccountToken: false'
 contains 'namespace: "payments"'
 contains '--namespace=payments'
+absent 'kind: ClusterRole'
 contains 'key: postgres-password'
 absent 'kind: Secret'
 absent 'KUBEPQC_DATABASE_URL'
 
 # Existing releases can retain their original StatefulSet and data claim.
+output=$(render_release my-kubepqc --set history.enabled=true,history.existingSecret=db)
+resource Service kubepqc-dashboard
+resource StatefulSet my-kubepqc-postgres
+contains 'value: "inspection/my-kubepqc"'
+contains 'value: "100"'
 output=$(render_release scan --set nameOverride=kubepqc,history.enabled=true,history.existingSecret=db)
 resource Service scan-kubepqc
 resource StatefulSet scan-kubepqc-postgres

@@ -2,8 +2,11 @@
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
 {{- end }}
 {{- define "kubepqc.fullname" -}}
-{{- $suffix := default "dashboard" .Values.nameOverride -}}
-{{- default (printf "%s-%s" .Release.Name $suffix) .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
+{{- $name := "kubepqc-dashboard" -}}
+{{- if .Values.nameOverride -}}
+{{- $name = printf "%s-%s" .Release.Name .Values.nameOverride -}}
+{{- end -}}
+{{- default $name .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
 {{- end }}
 {{- define "kubepqc.labels" -}}
 app.kubernetes.io/name: {{ include "kubepqc.name" . }}

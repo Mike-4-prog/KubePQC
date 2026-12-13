@@ -12,27 +12,33 @@ key exchange and which still let classical clients connect.
 
 ## Install with Helm
 
-Use [Helm 3.8+ and kubectl](#tool-setup) in a namespace you have permission
-to scan. Choose one installation method. To use another existing namespace,
-add `-n payments` to both commands, replacing `payments` with its name.
+Use [Helm 3.8+ and kubectl](#tool-setup) with permission to scan **all
+namespaces**. The scanner uses a read-only ClusterRole and ClusterRoleBinding.
+Secret inventory, audit writes and [PostgreSQL history](storage.md) are off.
+Ingress hosts can resolve outside the cluster.
 
-The scanner and dashboard share one Deployment. By default, the scanner
-has read-only access to the release namespace. Secret inventory, policy
-audits and [scan history](storage.md) are off. Ingress hostnames can resolve
-outside the cluster.
+Choose one method. To run the dashboard in another existing namespace,
+add the same `-n payments` to both commands. This sets where the dashboard
+runs. For a single-namespace scan, set `rbac.clusterWide=false` instead of
+`true` or specify `scanner.namespace=payments`.
 
 ### Install from GHCR using OCI
 
-**Chart 0.3.0 leaves the optional policy definition out of the default install.**
+Version 0.3.0 requires an explicit setting to scan all namespaces.
+Use the release name `kubepqc` for the Service name shown here.
 
 ```sh
-helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.3.0 --wait
+helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.3.0 --set rbac.clusterWide=true --wait
 kubectl port-forward service/kubepqc-dashboard 8080:8080
 ```
 
 ### Install from this repository
 
 Run these commands from the [repository root](https://github.com/jasperjumelet/KubePQC).
+This chart scans all namespaces by default. The dashboard Service and
+Deployment are named `kubepqc-dashboard` regardless of the release name.
+A fresh install also registers the [policy CRD](namespace-enforcement.md#2-audit-live-paths)
+cluster-wide. It creates no policies.
 
 ```sh
 helm install kubepqc ./charts/kubepqc --wait
@@ -43,7 +49,7 @@ kubectl port-forward service/kubepqc-dashboard 8080:8080
 
 Keep the terminal open and visit [the dashboard](http://127.0.0.1:8080/).
 There is no login, so keep access private. Open **Scan details** to confirm
-the namespace, then search for a Service and check **TLS inspection**.
+the scan scope, then search for a Service and check **TLS inspection**.
 In the `default` namespace, try `kubernetes.default.svc`.
 
 [Explore the dashboard](#development-dashboard-preview) or
@@ -272,14 +278,14 @@ credentials and private keys out of Helm values.
 | `image.pullPolicy` | `IfNotPresent` | Use `Never` for a preloaded local image or `Always` for a registry lookup on each start. |
 | `image.pullSecrets` | `[]` | Registry Secret references such as `[{name: registry-auth}]` for scanner and bundled database Pods. |
 | `replicaCount` | `1` | Each replica scans independently and keeps its own latest result. Use one per scope. |
-| `nameOverride` | unset | Replace the dashboard suffix and app name label. Avoid changing selectors on upgrade. |
-| `fullnameOverride` | unset | Set the exact dashboard name. By default the dashboard uses `<release>-dashboard` and bundled PostgreSQL uses `<release>-postgres`. With either naming override, PostgreSQL appends `-postgres` to the dashboard name. |
+| `nameOverride` | unset | Use `<release>-<nameOverride>` and replace the app name label. Avoid changing selectors on upgrade. |
+| `fullnameOverride` | `""` | Set the exact dashboard name. By default the dashboard uses `kubepqc-dashboard` and bundled PostgreSQL uses `<release>-postgres`. With either naming override, PostgreSQL appends `-postgres` to the dashboard name. |
 | `serviceAccount.create` | `true` | Create the scanner identity in the release namespace. |
 | `serviceAccount.name` | `""` | Defaults to the full name when creating. Required for an existing account with API credentials. |
 | `rbac.create` | `true` | Create the required roles and bindings. If disabled, provide [equivalent permissions](../charts/kubepqc/README.md#rbac). |
-| `rbac.clusterWide` | `false` | Scan all namespaces when `scanner.namespace` is empty. Requires cluster-wide permissions. |
+| `rbac.clusterWide` | `true` | Scan all namespaces. Set false for the release namespace. |
 | `rbac.updatePolicyStatus` | `false` | List audit policies and update their status in scan scope. Requires the CRD. |
-| `scanner.namespace` | `""` | Normally the release namespace. A specific existing namespace overrides `rbac.clusterWide`. |
+| `scanner.namespace` | `""` | A specific existing namespace overrides `rbac.clusterWide`. |
 | `scanner.clusterDomain` | `cluster.local` | Kubernetes DNS suffix used to construct the Service address and verify its name. |
 | `scanner.includeSecrets` | `false` | Enable TLS Secret inventory. Kubernetes list permission exposes **all Secret contents** in the permitted namespaces. |
 | `scanner.secretNamespaces` | `[]` | Restrict Secret reads to distinct existing namespaces during a cluster-wide scan with Secrets enabled. |
@@ -366,6 +372,16 @@ Keep the original release name, namespace and values on upgrade. If you
 installed as `scan`, use `scan` in place of `kubepqc`. Review changes to
 permissions before upgrading.
 
+**Upgrading from 0.3.0?** The repository chart defaults to all namespaces.
+Set `rbac.clusterWide=false` to keep scanning only the release namespace.
+If reusing old values, set `rbac.clusterWide=true` and clear any explicit
+`scanner.namespace` to scan all namespaces. Review any
+policy status writes and Secret access before expanding it. A scope change
+starts a separate history. For a release named `my-kubepqc`, update
+port-forwards and proxies from `my-kubepqc-dashboard` to `kubepqc-dashboard`.
+Use a distinct `fullnameOverride` if another release already owns that name.
+Check database naming before changing overrides.
+
 **Upgrading from 0.2.0 with bundled PostgreSQL?** Back up the database.
 If you used the old default names, add `nameOverride: kubepqc` to your
 values to keep the existing dashboard, StatefulSet and data claim. Keep
@@ -382,8 +398,8 @@ To remove the release, stop forwarding with Ctrl+C and run
 helm uninstall kubepqc
 ```
 
-Helm removes the dashboard and its permissions. Bundled database volumes
-are retained by default.
+Helm removes the dashboard and its permissions. The CRD, audit policies
+and bundled database volumes remain by default.
 
 ## Development dashboard preview
 

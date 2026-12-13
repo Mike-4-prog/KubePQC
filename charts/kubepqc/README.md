@@ -1,7 +1,7 @@
 # KubePQC Helm chart
 
 This chart runs the TLS scanner and dashboard in one Deployment. By default
-it scans the release namespace, waits five minutes between scans and keeps
+it scans all namespaces, waits five minutes between scans and keeps
 only the latest report in memory.
 
 [Install the published chart](https://docs.kubepqc.com/#installation) ·
@@ -10,13 +10,19 @@ only the latest report in memory.
 
 ## Install from a checkout
 
-From the repository root, use Helm 3.8+ and kubectl in a namespace you
-have permission to scan.
+Use Helm 3.8+ and kubectl from the repository root. The installer needs
+permission to create the ClusterRole and ClusterRoleBinding and register
+the policy type (`create` on `apiextensions.k8s.io/customresourcedefinitions`).
+The scanner needs no CRD management permissions.
 
 ```sh
 helm install kubepqc ./charts/kubepqc --wait
 kubectl port-forward service/kubepqc-dashboard 8080:8080
 ```
+
+The Service and Deployment default to `kubepqc-dashboard` even with a
+release name like `my-kubepqc`. Give a second release in the same namespace
+a unique `fullnameOverride`.
 
 Open [the dashboard](http://127.0.0.1:8080/). Keep it private. The dashboard,
 reports and metrics share a Service without authentication. The default
@@ -28,9 +34,10 @@ to keep the existing volume.
 
 ## RBAC
 
-The scanner uses a read-only Role in the release namespace by default.
-Set `scanner.namespace` to scan a different namespace. With no explicit
-namespace, `rbac.clusterWide=true` grants a ClusterRole instead.
+The scanner gets read-only inventory access via a ClusterRole by default.
+Set `rbac.clusterWide=false` for the release namespace or set
+`scanner.namespace` for one specific namespace. Both use a Role in the
+selected namespace. Check the scope before upgrading an existing release.
 
 | API group | Resource | Verb | Used for |
 | --- | --- | --- | --- |
@@ -50,8 +57,23 @@ For cluster-wide scans, prefer `scanner.secretNamespaces` to grant access
 only in named namespaces. An empty list requires explicit
 `scanner.allowClusterWideSecrets=true` when Secret inventory is enabled.
 
-For audits, have an administrator install the policy CRD before enabling
-`rbac.updatePolicyStatus`. [Admission policies](https://docs.kubepqc.com/#policies)
+## Optional policy audits
+
+Helm registers the `PQCTransportPolicy` CRD on fresh installs. It creates
+no policies. On upgrade, ask an administrator to apply the [CRD](crds/security.kubepqc.io_pqctransportpolicies.yaml)
+first if missing. To grant status updates across the scan scope, add this
+to your Helm values and upgrade the release.
+
+```yaml
+rbac:
+  updatePolicyStatus: true
+```
+
+Apply the [example policy](../../examples/transport-policy.yaml) in each
+namespace to audit. Each policy reports on its own namespace. It cannot
+block traffic.
+
+[Admission policies](https://docs.kubepqc.com/#policies)
 require Kubernetes 1.30+ and cluster-level installer access to
 `admissionregistration.k8s.io/v1` ValidatingAdmissionPolicies and their
 bindings. They add no scanner permissions.

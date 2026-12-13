@@ -93,25 +93,31 @@
       <article class="guide" id="installation" data-title="Install with Helm">
 <div class="reading">
 <div class="eyebrow"><svg class="icon download" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg> Getting started</div><h1>Install with Helm</h1>
-<p>Use <a href="#platforms">Helm 3.8+ and kubectl</a> in a namespace you have permission
-to scan. Choose one installation method. To use another existing namespace,
-add <code>-n payments</code> to both commands, replacing <code>payments</code> with its name.</p>
-<p>The scanner and dashboard share one Deployment. By default, the scanner
-has read-only access to the release namespace. Secret inventory, policy
-audits and <a href="#history">scan history</a> are off. Ingress hostnames can resolve
-outside the cluster.</p>
+<p>Use <a href="#platforms">Helm 3.8+ and kubectl</a> with permission to scan <strong>all
+namespaces</strong>. The scanner uses a read-only ClusterRole and ClusterRoleBinding.
+Secret inventory, audit writes and <a href="#history">PostgreSQL history</a> are off.
+Ingress hosts can resolve outside the cluster.</p>
+<p>Choose one method. To run the dashboard in another existing namespace,
+add the same <code>-n payments</code> to both commands. This sets where the dashboard
+runs. For a single-namespace scan, set <code>rbac.clusterWide=false</code> instead of
+<code>true</code> or specify <code>scanner.namespace=payments</code>.</p>
 <h2 id="installation-install-from-ghcr-using-oci">Install from GHCR using OCI</h2>
-<p><strong>Chart 0.3.0 leaves the optional policy definition out of the default install.</strong></p>
-<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>install<span class="w"> </span>kubepqc<span class="w"> </span>oci://ghcr.io/jasperjumelet/charts/kubepqc<span class="w"> </span>--version<span class="w"> </span><span class="m">0</span>.3.0<span class="w"> </span>--wait
+<p>Version 0.3.0 requires an explicit setting to scan all namespaces.
+Use the release name <code>kubepqc</code> for the Service name shown here.</p>
+<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>install<span class="w"> </span>kubepqc<span class="w"> </span>oci://ghcr.io/jasperjumelet/charts/kubepqc<span class="w"> </span>--version<span class="w"> </span><span class="m">0</span>.3.0<span class="w"> </span>--set<span class="w"> </span>rbac.clusterWide<span class="o">=</span><span class="nb">true</span><span class="w"> </span>--wait
 kubectl<span class="w"> </span>port-forward<span class="w"> </span>service/kubepqc-dashboard<span class="w"> </span><span class="m">8080</span>:8080</code></pre></div>
 <h2 id="installation-install-from-this-repository">Install from this repository</h2>
-<p>Run these commands from the <a href="https://github.com/jasperjumelet/KubePQC">repository root</a>.</p>
+<p>Run these commands from the <a href="https://github.com/jasperjumelet/KubePQC">repository root</a>.
+This chart scans all namespaces by default. The dashboard Service and
+Deployment are named <code>kubepqc-dashboard</code> regardless of the release name.
+A fresh install also registers the <a href="#policies-2-audit-live-paths">policy CRD</a>
+cluster-wide. It creates no policies.</p>
 <div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>install<span class="w"> </span>kubepqc<span class="w"> </span>./charts/kubepqc<span class="w"> </span>--wait
 kubectl<span class="w"> </span>port-forward<span class="w"> </span>service/kubepqc-dashboard<span class="w"> </span><span class="m">8080</span>:8080</code></pre></div>
 <h2 id="installation-open-the-dashboard">Open the dashboard</h2>
 <p>Keep the terminal open and visit <a href="http://127.0.0.1:8080/">the dashboard</a>.
 There is no login, so keep access private. Open <strong>Scan details</strong> to confirm
-the namespace, then search for a Service and check <strong>TLS inspection</strong>.
+the scan scope, then search for a Service and check <strong>TLS inspection</strong>.
 In the <code>default</code> namespace, try <code>kubernetes.default.svc</code>.</p>
 <p><a href="#preview">Explore the dashboard</a> or
 <a href="#remediation">check for classical fallback</a>.
@@ -366,12 +372,12 @@ credentials and private keys out of Helm values.</p>
 <tr>
 <td><code>nameOverride</code></td>
 <td>unset</td>
-<td>Replace the dashboard suffix and app name label. Avoid changing selectors on upgrade.</td>
+<td>Use <code>&lt;release&gt;-&lt;nameOverride&gt;</code> and replace the app name label. Avoid changing selectors on upgrade.</td>
 </tr>
 <tr>
 <td><code>fullnameOverride</code></td>
-<td>unset</td>
-<td>Set the exact dashboard name. By default the dashboard uses <code>&lt;release&gt;-dashboard</code> and bundled PostgreSQL uses <code>&lt;release&gt;-postgres</code>. With either naming override, PostgreSQL appends <code>-postgres</code> to the dashboard name.</td>
+<td><code>""</code></td>
+<td>Set the exact dashboard name. By default the dashboard uses <code>kubepqc-dashboard</code> and bundled PostgreSQL uses <code>&lt;release&gt;-postgres</code>. With either naming override, PostgreSQL appends <code>-postgres</code> to the dashboard name.</td>
 </tr>
 <tr>
 <td><code>serviceAccount.create</code></td>
@@ -390,8 +396,8 @@ credentials and private keys out of Helm values.</p>
 </tr>
 <tr>
 <td><code>rbac.clusterWide</code></td>
-<td><code>false</code></td>
-<td>Scan all namespaces when <code>scanner.namespace</code> is empty. Requires cluster-wide permissions.</td>
+<td><code>true</code></td>
+<td>Scan all namespaces. Set false for the release namespace.</td>
 </tr>
 <tr>
 <td><code>rbac.updatePolicyStatus</code></td>
@@ -401,7 +407,7 @@ credentials and private keys out of Helm values.</p>
 <tr>
 <td><code>scanner.namespace</code></td>
 <td><code>""</code></td>
-<td>Normally the release namespace. A specific existing namespace overrides <code>rbac.clusterWide</code>.</td>
+<td>A specific existing namespace overrides <code>rbac.clusterWide</code>.</td>
 </tr>
 <tr>
 <td><code>scanner.clusterDomain</code></td>
@@ -632,6 +638,15 @@ and open <a href="http://127.0.0.1:8081/">port 8081</a>.</li>
 <p>Keep the original release name, namespace and values on upgrade. If you
 installed as <code>scan</code>, use <code>scan</code> in place of <code>kubepqc</code>. Review changes to
 permissions before upgrading.</p>
+<p><strong>Upgrading from 0.3.0?</strong> The repository chart defaults to all namespaces.
+Set <code>rbac.clusterWide=false</code> to keep scanning only the release namespace.
+If reusing old values, set <code>rbac.clusterWide=true</code> and clear any explicit
+<code>scanner.namespace</code> to scan all namespaces. Review any
+policy status writes and Secret access before expanding it. A scope change
+starts a separate history. For a release named <code>my-kubepqc</code>, update
+port-forwards and proxies from <code>my-kubepqc-dashboard</code> to <code>kubepqc-dashboard</code>.
+Use a distinct <code>fullnameOverride</code> if another release already owns that name.
+Check database naming before changing overrides.</p>
 <p><strong>Upgrading from 0.2.0 with bundled PostgreSQL?</strong> Back up the database.
 If you used the old default names, add <code>nameOverride: kubepqc</code> to your
 values to keep the existing dashboard, StatefulSet and data claim. Keep
@@ -642,8 +657,8 @@ repository root with <code>helm upgrade kubepqc ./charts/kubepqc</code>. Include
 original values file if you customized the install.</p>
 <p>To remove the release, stop forwarding with Ctrl+C and run</p>
 <div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>uninstall<span class="w"> </span>kubepqc</code></pre></div>
-<p>Helm removes the dashboard and its permissions. Bundled database volumes
-are retained by default.</p>
+<p>Helm removes the dashboard and its permissions. The CRD, audit policies
+and bundled database volumes remain by default.</p>
 
 <nav class="pager" aria-label="Previous and next"><a href="#helm-values"><svg class="icon back" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Helm values</a><a href="#platforms">Tool setup <svg class="icon arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></nav>
 </div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#troubleshooting-check-the-release">Check the release</a><a href="#troubleshooting-upgrade-or-remove-the-release">Upgrade or remove the release</a></nav></article>
@@ -797,8 +812,8 @@ after each change.</p>
 <article class="guide" id="policies" data-title="Namespace policies">
 <div class="reading">
 <div class="eyebrow"><svg class="icon lock" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/></svg> Development reference</div><h1>Namespace policies</h1>
-<p><strong>Development chart only.</strong> These settings require the matching chart and
-scanner from this checkout. For the standard installation, <a href="#remediation">configure the TLS listener</a>.</p>
+<p>To audit an existing namespace, go straight to <a href="#policies-2-audit-live-paths">audit live paths</a>.
+To reject classical connections, <a href="#remediation">configure the TLS listener</a>.</p>
 <p>Use three controls together. The <strong>server</strong> rejects classical clients during
 the handshake. <strong>Pod admission</strong> limits new workloads in a dedicated namespace
 to server configurations you have tested. <strong>KubePQC</strong> probes discoverable TLS
@@ -849,29 +864,26 @@ digest and exact startup arguments. Approve only servers whose TLS behavior
 cannot be changed through other inputs such as dynamic configuration,
 administrative endpoints or files in the certificate directory.</p>
 <h2 id="policies-2-audit-live-paths">2. Audit live paths</h2>
-<p>Use a dedicated namespace such as <code>pqc-enforced</code> with a single scanner
-writing policy status. Have a cluster administrator install the matching
-<a href="https://github.com/jasperjumelet/KubePQC/blob/main/charts/kubepqc/files/security.kubepqc.io_pqctransportpolicies.yaml">policy CRD</a>
-once and confirm it is established. The chart packages this cluster-wide
-definition separately so a standard install needs only namespace permissions.</p>
-<p>Merge these settings into your development release values. Configure the scanner's CA bundle for
-private issuers as described in the operator guide.</p>
+<p>A fresh install from this checkout registers the <a href="https://github.com/jasperjumelet/KubePQC/blob/main/charts/kubepqc/crds/security.kubepqc.io_pqctransportpolicies.yaml">PQCTransportPolicy CRD</a>
+cluster-wide. It creates no policies. The published 0.3.0 chart omits
+the CRD. <a href="https://helm.sh/docs/topics/charts/#custom-resource-definitions-crds">Helm leaves existing CRDs alone on upgrade</a>.
+For 0.3.0 or an upgrade, have an administrator review and apply the matching
+definition once from the repository root if missing.</p>
+<div class="commands"><pre data-lang="sh"><code class="language-sh">kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>charts/kubepqc/crds/security.kubepqc.io_pqctransportpolicies.yaml
+kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span>Established<span class="w"> </span>crd/pqctransportpolicies.security.kubepqc.io</code></pre></div>
+<p><strong>Enable status reporting.</strong> Merge the following into your Helm values and
+upgrade the release. Use one writer per namespace. This example limits
+discovery and status writes to <code>pqc-enforced</code>. Omit <code>scanner.namespace</code>
+to keep an all-namespace scan with status writes across all namespaces.</p>
 <div class="commands"><pre data-lang="yaml"><code class="language-yaml"><span class="nt">scanner</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pqc-enforced</span>
 <span class="nt">rbac</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">updatePolicyStatus</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span></code></pre></div>
-<p>Upgrade that release with the full values file. Save this policy as
-<code>strict.yaml</code>.</p>
-<div class="commands"><pre data-lang="yaml"><code class="language-yaml"><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">security.kubepqc.io/v1alpha1</span>
-<span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PQCTransportPolicy</span>
-<span class="nt">metadata</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">strict</span>
-<span class="nt">spec</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">requireHybridMLKEM</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-<span class="w">  </span><span class="nt">rejectClassicalTLS13Fallback</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-<span class="w">  </span><span class="nt">rejectTLS12Fallback</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span></code></pre></div>
-<div class="commands"><pre data-lang="sh"><code class="language-sh">kubectl<span class="w"> </span>-n<span class="w"> </span>pqc-enforced<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>strict.yaml
-kubectl<span class="w"> </span>-n<span class="w"> </span>pqc-enforced<span class="w"> </span>get<span class="w"> </span>pqctp<span class="w"> </span>strict<span class="w"> </span>-o<span class="w"> </span>yaml</code></pre></div>
+<p><strong>Choose the namespace.</strong> Review the <a href="https://github.com/jasperjumelet/KubePQC/blob/main/examples/transport-policy.yaml">example policy</a>
+and apply it to an existing namespace. It checks hybrid support and both
+fallback offers. It reports findings without blocking traffic.</p>
+<div class="commands"><pre data-lang="sh"><code class="language-sh">kubectl<span class="w"> </span>-n<span class="w"> </span>pqc-enforced<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>examples/transport-policy.yaml
+kubectl<span class="w"> </span>-n<span class="w"> </span>pqc-enforced<span class="w"> </span>get<span class="w"> </span>pqctp<span class="w"> </span>hybrid-required<span class="w"> </span>-o<span class="w"> </span>yaml</code></pre></div>
 <p>Each boolean defaults to true. A false value relaxes only that audit check.
 For example, allowing classical TLS 1.3 during migration leaves the TLS 1.2
 check active. Keep all three true to audit a strict rollout. The scanner
@@ -1040,7 +1052,9 @@ Treat evidence as inventory data and control access to it accordingly.</p>
 <div class="reading">
 <div class="eyebrow"><svg class="icon history" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6m3-3v5l3 2"/></svg> Development reference</div><h1>Scan history</h1>
 <p>The dashboard keeps only the latest report in memory unless you opt in to
-PostgreSQL. CLI reports do not write to the database. The database receives
+PostgreSQL. With history enabled, open <strong>Latest scan</strong> to revisit saved
+reports after a restart. By default, each scan scope keeps 100 reports.
+CLI reports do not write to the database. The database receives
 the same JSON exposed by <code>GET /api/report</code>, including scan issues, versions,
 resource identities, certificate metadata, findings and their evidence.
 Historical findings retain the assessment from scan time. There is no
@@ -1085,15 +1099,15 @@ out of Helm values, command-line arguments and checked-in manifests.</p>
 <div class="commands"><pre data-lang="yaml"><code class="language-yaml"><span class="nt">history</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 <span class="w">  </span><span class="nt">existingSecret</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">kubepqc-db</span></code></pre></div>
-<p><strong>Chart 0.3.0 leaves the optional policy definition out of the default install.</strong></p>
-<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>install<span class="w"> </span>kubepqc<span class="w"> </span>oci://ghcr.io/jasperjumelet/charts/kubepqc<span class="w"> </span>--version<span class="w"> </span><span class="m">0</span>.3.0<span class="w"> </span>-f<span class="w"> </span>history.yaml</code></pre></div>
+<p>The following example saves reports for all namespaces.</p>
+<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>install<span class="w"> </span>kubepqc<span class="w"> </span>oci://ghcr.io/jasperjumelet/charts/kubepqc<span class="w"> </span>--version<span class="w"> </span><span class="m">0</span>.3.0<span class="w"> </span>--set<span class="w"> </span>rbac.clusterWide<span class="o">=</span><span class="nb">true</span><span class="w"> </span>-f<span class="w"> </span>history.yaml</code></pre></div>
 <p>For the repository chart, use <code>helm install kubepqc ./charts/kubepqc -f history.yaml</code>
 from the repository root instead.</p>
 <p>For an <a href="#troubleshooting-upgrade-or-remove-the-release">existing release</a>,
 merge the history settings into your values file and upgrade the release.</p>
 <p>The chart adds a PostgreSQL 17 StatefulSet and headless Service on port
 5432, an initialization ConfigMap and a 5 GiB ReadWriteOnce claim.
-The default StatefulSet and Service name is <code>kubepqc-postgres</code>
+The StatefulSet and Service default to <code>&lt;release&gt;-postgres</code>, here <code>kubepqc-postgres</code>
 (<code>kubepqc-kubepqc-postgres</code> for chart 0.2.0). By default,
 an ingress NetworkPolicy allows only this release's scanner pods.
 The <a href="https://hub.docker.com/_/postgres">official PostgreSQL image</a> runs

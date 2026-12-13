@@ -1,7 +1,9 @@
 # PostgreSQL scan history
 
 The dashboard keeps only the latest report in memory unless you opt in to
-PostgreSQL. CLI reports do not write to the database. The database receives
+PostgreSQL. With history enabled, open **Latest scan** to revisit saved
+reports after a restart. By default, each scan scope keeps 100 reports.
+CLI reports do not write to the database. The database receives
 the same JSON exposed by `GET /api/report`, including scan issues, versions,
 resource identities, certificate metadata, findings and their evidence.
 Historical findings retain the assessment from scan time. There is no
@@ -42,10 +44,10 @@ history:
   existingSecret: kubepqc-db
 ```
 
-**Chart 0.3.0 leaves the optional policy definition out of the default install.**
+The following example saves reports for all namespaces.
 
 ```sh
-helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.3.0 -f history.yaml
+helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.3.0 --set rbac.clusterWide=true -f history.yaml
 ```
 
 For the repository chart, use `helm install kubepqc ./charts/kubepqc -f history.yaml`
@@ -56,7 +58,7 @@ merge the history settings into your values file and upgrade the release.
 
 The chart adds a PostgreSQL 17 StatefulSet and headless Service on port
 5432, an initialization ConfigMap and a 5 GiB ReadWriteOnce claim.
-The default StatefulSet and Service name is `kubepqc-postgres`
+The StatefulSet and Service default to `<release>-postgres`, here `kubepqc-postgres`
 (`kubepqc-kubepqc-postgres` for chart 0.2.0). By default,
 an ingress NetworkPolicy allows only this release's scanner pods.
 The [official PostgreSQL image](https://hub.docker.com/_/postgres) runs

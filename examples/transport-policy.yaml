@@ -1,0 +1,9 @@
+# Apply in the namespace to audit. Enable rbac.updatePolicyStatus in Helm first.
+apiVersion: security.kubepqc.io/v1alpha1
+kind: PQCTransportPolicy
+metadata:
+  name: hybrid-required
+spec:
+  requireHybridMLKEM: true
+  rejectClassicalTLS13Fallback: true
+  rejectTLS12Fallback: true

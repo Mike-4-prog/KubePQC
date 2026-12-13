@@ -1,7 +1,7 @@
 # Require hybrid TLS in a namespace
 
-**Development chart only.** These settings require the matching chart and
-scanner from this checkout. For the standard installation, [configure the TLS listener](operator-guide.md#remediate-and-enforce-hybrid-tls).
+To audit an existing namespace, go straight to [audit live paths](#2-audit-live-paths).
+To reject classical connections, [configure the TLS listener](operator-guide.md#remediate-and-enforce-hybrid-tls).
 
 Use three controls together. The **server** rejects classical clients during
 the handshake. **Pod admission** limits new workloads in a dedicated namespace
@@ -39,14 +39,21 @@ administrative endpoints or files in the certificate directory.
 
 ## 2. Audit live paths
 
-Use a dedicated namespace such as `pqc-enforced` with a single scanner
-writing policy status. Have a cluster administrator install the matching
-[policy CRD](../charts/kubepqc/files/security.kubepqc.io_pqctransportpolicies.yaml)
-once and confirm it is established. The chart packages this cluster-wide
-definition separately so a standard install needs only namespace permissions.
+A fresh install from this checkout registers the [PQCTransportPolicy CRD](../charts/kubepqc/crds/security.kubepqc.io_pqctransportpolicies.yaml)
+cluster-wide. It creates no policies. The published 0.3.0 chart omits
+the CRD. [Helm leaves existing CRDs alone on upgrade](https://helm.sh/docs/topics/charts/#custom-resource-definitions-crds).
+For 0.3.0 or an upgrade, have an administrator review and apply the matching
+definition once from the repository root if missing.
 
-Merge these settings into your development release values. Configure the scanner's CA bundle for
-private issuers as described in the operator guide.
+```sh
+kubectl apply -f charts/kubepqc/crds/security.kubepqc.io_pqctransportpolicies.yaml
+kubectl wait --for=condition=Established crd/pqctransportpolicies.security.kubepqc.io
+```
+
+**Enable status reporting.** Merge the following into your Helm values and
+upgrade the release. Use one writer per namespace. This example limits
+discovery and status writes to `pqc-enforced`. Omit `scanner.namespace`
+to keep an all-namespace scan with status writes across all namespaces.
 
 ```yaml
 scanner:
@@ -55,23 +62,13 @@ rbac:
   updatePolicyStatus: true
 ```
 
-Upgrade that release with the full values file. Save this policy as
-`strict.yaml`.
-
-```yaml
-apiVersion: security.kubepqc.io/v1alpha1
-kind: PQCTransportPolicy
-metadata:
-  name: strict
-spec:
-  requireHybridMLKEM: true
-  rejectClassicalTLS13Fallback: true
-  rejectTLS12Fallback: true
-```
+**Choose the namespace.** Review the [example policy](../examples/transport-policy.yaml)
+and apply it to an existing namespace. It checks hybrid support and both
+fallback offers. It reports findings without blocking traffic.
 
 ```sh
-kubectl -n pqc-enforced apply -f strict.yaml
-kubectl -n pqc-enforced get pqctp strict -o yaml
+kubectl -n pqc-enforced apply -f examples/transport-policy.yaml
+kubectl -n pqc-enforced get pqctp hybrid-required -o yaml
 ```
 
 Each boolean defaults to true. A false value relaxes only that audit check.

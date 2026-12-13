@@ -15,8 +15,9 @@ It does not sign artifacts or write release notes.
    changes stay local. Publish them separately after both packages are available.
 2. Run the [project checks](../CONTRIBUTING.md#before-opening-a-pull-request)
    and the commands below. Inspect the packaged image tag, permissions and
-   optional CRDs. Confirm the default install stays in one namespace with
-   no Secret access, admission policies or cluster-wide definitions.
+   policy CRD. Confirm the default install uses `kubepqc-dashboard` and
+   read-only discovery across namespaces. Verify that Secret reads,
+   policy writes, admission policies and database storage are off.
 3. Rehearse installation, upgrade and rollback in an isolated
    [Minikube lab](../test/integration/minikube/README.md). Check the dashboard
    Service name and test [recovery](storage.md#operation) with bundled history.

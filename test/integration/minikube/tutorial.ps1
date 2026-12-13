@@ -135,12 +135,13 @@ function Install-LabScanner([string]$Issuer) {
         }
     }
     $values = @{
+        fullnameOverride = 'lab-dashboard'
         image = @{repository = 'kubepqc'; tag = 'tutorial-scanner'; pullPolicy = 'Never'}
         scanner = @{scanInterval = '5s'; trustedCABundle = $Issuer; includeSecrets = $false}
-        rbac = @{updatePolicyStatus = [bool]$AuditPolicy}
+        rbac = @{clusterWide = $false; updatePolicyStatus = [bool]$AuditPolicy}
     }
     Assert-Minikube
-    $values | ConvertTo-Json | helm install lab "$root/charts/kubepqc" --kube-context=minikube --namespace=$Namespace --wait --timeout 2m -f -
+    $values | ConvertTo-Json | helm install lab "$root/charts/kubepqc" --kube-context=minikube --namespace=$Namespace --skip-crds --wait --timeout 2m -f -
     if ($LASTEXITCODE -ne 0) { throw 'Helm installation failed.' }
 }
 

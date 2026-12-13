@@ -4,13 +4,17 @@ image:
   pullPolicy: IfNotPresent
   pullSecrets: []
 replicaCount: 1
+# The Service and Deployment default to kubepqc-dashboard for any release name.
+# Set a unique fullnameOverride for a second release in the same namespace.
+fullnameOverride: ""
 serviceAccount:
   create: true
   name: ""
 rbac:
   create: true
-  # Opt in to scanning all namespaces. A specific scanner.namespace takes precedence.
-  clusterWide: false
+  # Set false for release-namespace discovery. An explicit scanner.namespace wins.
+  clusterWide: true
+  # Opt in to listing policies and updating their status in the scan scope.
   updatePolicyStatus: false
 # Kubernetes >= 1.30. One entry per dedicated TLS server namespace.
 # Use only digests and exact startup arguments tested to reject fallback.
@@ -18,7 +22,7 @@ rbac:
 admission:
   policies: []
 scanner:
-  # Defaults to the release namespace unless rbac.clusterWide is enabled.
+  # Empty scans all namespaces by default. Set an existing namespace to restrict it.
   namespace: ""
   clusterDomain: cluster.local
   # Listing Secrets can read ALL Secrets in scope, even with a TLS field selector.
