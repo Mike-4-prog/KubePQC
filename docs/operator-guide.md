@@ -23,11 +23,11 @@ outside the cluster.
 
 ### Install from GHCR using OCI
 
-Helm pulls version 0.2.0 from GitHub Container Registry.
-`--skip-crds` skips the cluster-wide policy definition.
+**Chart 0.2.0 installs a cluster-wide policy definition and may require administrator access.**
+The [repository chart](#install-from-this-repository) needs only namespace permissions.
 
 ```sh
-helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0 --skip-crds --wait
+helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0 --wait
 kubectl port-forward service/kubepqc-kubepqc 8080:8080
 ```
 

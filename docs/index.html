@@ -101,9 +101,9 @@ has read-only access to the release namespace. Secret inventory, policy
 audits and <a href="#history">scan history</a> are off. Ingress hostnames can resolve
 outside the cluster.</p>
 <h2 id="installation-install-from-ghcr-using-oci">Install from GHCR using OCI</h2>
-<p>Helm pulls version 0.2.0 from GitHub Container Registry.
-<code>--skip-crds</code> skips the cluster-wide policy definition.</p>
-<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>install<span class="w"> </span>kubepqc<span class="w"> </span>oci://ghcr.io/jasperjumelet/charts/kubepqc<span class="w"> </span>--version<span class="w"> </span><span class="m">0</span>.2.0<span class="w"> </span>--skip-crds<span class="w"> </span>--wait
+<p><strong>Chart 0.2.0 installs a cluster-wide policy definition and may require administrator access.</strong>
+The <a href="#installation-install-from-this-repository">repository chart</a> needs only namespace permissions.</p>
+<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>install<span class="w"> </span>kubepqc<span class="w"> </span>oci://ghcr.io/jasperjumelet/charts/kubepqc<span class="w"> </span>--version<span class="w"> </span><span class="m">0</span>.2.0<span class="w"> </span>--wait
 kubectl<span class="w"> </span>port-forward<span class="w"> </span>service/kubepqc-kubepqc<span class="w"> </span><span class="m">8080</span>:8080</code></pre></div>
 <h2 id="installation-install-from-this-repository">Install from this repository</h2>
 <p>Run these commands from the <a href="https://github.com/jasperjumelet/KubePQC">repository root</a>.
@@ -1087,16 +1087,17 @@ out of Helm values, command-line arguments and checked-in manifests.</p>
 <div class="commands"><pre data-lang="yaml"><code class="language-yaml"><span class="nt">history</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 <span class="w">  </span><span class="nt">existingSecret</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">kubepqc-db</span></code></pre></div>
-<p>For the <a href="#installation-install-from-ghcr-using-oci">published OCI chart</a>, run</p>
-<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>install<span class="w"> </span>kubepqc<span class="w"> </span>oci://ghcr.io/jasperjumelet/charts/kubepqc<span class="w"> </span>--version<span class="w"> </span><span class="m">0</span>.2.0<span class="w"> </span>--skip-crds<span class="w"> </span>-f<span class="w"> </span>history.yaml</code></pre></div>
+<p><strong>Chart 0.2.0 installs a cluster-wide policy definition and may require administrator access.</strong>
+The repository command below needs only namespace permissions.</p>
+<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>install<span class="w"> </span>kubepqc<span class="w"> </span>oci://ghcr.io/jasperjumelet/charts/kubepqc<span class="w"> </span>--version<span class="w"> </span><span class="m">0</span>.2.0<span class="w"> </span>-f<span class="w"> </span>history.yaml</code></pre></div>
 <p>For the repository chart, use <code>helm install kubepqc ./charts/kubepqc -f history.yaml</code>
 from the repository root instead.</p>
 <p>For an <a href="#troubleshooting-upgrade-or-remove-the-release">existing release</a>,
 merge the history settings into your values file and upgrade the release.</p>
 <p>The chart adds a PostgreSQL 17 StatefulSet and headless Service on port
 5432, an initialization ConfigMap and a 5 GiB ReadWriteOnce claim.
-The StatefulSet and Service are named <code>kubepqc-kubepqc-postgres</code> in the
-0.2.0 package and <code>kubepqc-postgres</code> in the repository chart. By default,
+The default StatefulSet and Service name is <code>kubepqc-postgres</code>
+(<code>kubepqc-kubepqc-postgres</code> for chart 0.2.0). By default,
 an ingress NetworkPolicy allows only this release's scanner pods.
 The <a href="https://hub.docker.com/_/postgres">official PostgreSQL image</a> runs
 as the Alpine postgres user (UID/GID 70), with a read-only root filesystem.

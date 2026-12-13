@@ -13,13 +13,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check release metadata and documentation
+        run: |
+          make check-version
+          python3 -m venv site/.venv
+          site/.venv/bin/python -m pip install -r site/requirements.txt
+          site/.venv/bin/python site/build.py --check
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.x'
           check-latest: true
       - uses: azure/setup-helm@v5
-      - name: Check release version consistency
-        run: make check-version
       - name: Check formatting
         run: test -z "$(gofmt -l cmd internal)"
       - name: Build and test the offline console

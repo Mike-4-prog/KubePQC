@@ -42,10 +42,11 @@ history:
   existingSecret: kubepqc-db
 ```
 
-For the [published OCI chart](operator-guide.md#install-from-ghcr-using-oci), run
+**Chart 0.2.0 installs a cluster-wide policy definition and may require administrator access.**
+The repository command below needs only namespace permissions.
 
 ```sh
-helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0 --skip-crds -f history.yaml
+helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.2.0 -f history.yaml
 ```
 
 For the repository chart, use `helm install kubepqc ./charts/kubepqc -f history.yaml`
@@ -56,8 +57,8 @@ merge the history settings into your values file and upgrade the release.
 
 The chart adds a PostgreSQL 17 StatefulSet and headless Service on port
 5432, an initialization ConfigMap and a 5 GiB ReadWriteOnce claim.
-The StatefulSet and Service are named `kubepqc-kubepqc-postgres` in the
-0.2.0 package and `kubepqc-postgres` in the repository chart. By default,
+The default StatefulSet and Service name is `kubepqc-postgres`
+(`kubepqc-kubepqc-postgres` for chart 0.2.0). By default,
 an ingress NetworkPolicy allows only this release's scanner pods.
 The [official PostgreSQL image](https://hub.docker.com/_/postgres) runs
 as the Alpine postgres user (UID/GID 70), with a read-only root filesystem.
