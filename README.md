@@ -1,5 +1,6 @@
+# <img src="docs/assets/mark.svg" width="33" height="36" alt="" align="middle"> KubePQC
+
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/kubepqc)](https://artifacthub.io/packages/search?repo=kubepqc)
-# KubePQC
 
 KubePQC checks which Kubernetes Services and Ingress hosts support
 **hybrid post-quantum key exchange** in TLS. The dashboard shows which
