@@ -39,11 +39,12 @@ administrative endpoints or files in the certificate directory.
 
 ## 2. Audit live paths
 
-A fresh install of chart 0.4.0 registers the [PQCTransportPolicy CRD](../charts/kubepqc/crds/security.kubepqc.io_pqctransportpolicies.yaml)
-cluster-wide. It creates no policies. Chart 0.3.0 omitted
-the CRD. [Helm leaves existing CRDs alone on upgrade](https://helm.sh/docs/topics/charts/#custom-resource-definitions-crds).
-For 0.3.0 or an upgrade, have an administrator review and apply the matching
-definition once from the repository root if missing.
+A fresh Helm install registers the [PQCTransportPolicy CRD](../charts/kubepqc/crds/security.kubepqc.io_pqctransportpolicies.yaml)
+cluster-wide and creates no policies. On an existing installation, check
+that the CRD is present before enabling status reporting.
+[Helm skips CRDs on upgrade](https://helm.sh/docs/topics/charts/#custom-resource-definitions-crds).
+If the CRD is missing, have an administrator review the definition in the
+chart and apply it once from the repository root.
 
 ```sh
 kubectl apply -f charts/kubepqc/crds/security.kubepqc.io_pqctransportpolicies.yaml
@@ -96,7 +97,7 @@ sample cannot certify all namespace traffic, authentication or FIPS status.
 
 ## 3. Restrict Pod admission
 
-Use Kubernetes 1.30+ with [ValidatingAdmissionPolicy](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/).
+Use a cluster that supports [ValidatingAdmissionPolicy](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/).
 The Helm installer needs permission to manage cluster-scoped
 `validatingadmissionpolicies` and `validatingadmissionpolicybindings` in
 `admissionregistration.k8s.io/v1`. Kubernetes matches the
