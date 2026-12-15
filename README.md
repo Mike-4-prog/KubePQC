@@ -29,7 +29,7 @@ fresh installs. No policies are created. To scan only the release
 namespace, add `--set rbac.clusterWide=false` to the install command.
 
 ```sh
-helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.4.0 --wait
+helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.4.1 --wait
 kubectl port-forward service/kubepqc-dashboard 8080:8080
 ```
 

@@ -30,7 +30,7 @@ cluster-wide. Helm creates no policies.
 ### Install from GHCR using OCI
 
 ```sh
-helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.4.0 --wait
+helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.4.1 --wait
 kubectl port-forward service/kubepqc-dashboard 8080:8080
 ```
 
@@ -276,7 +276,7 @@ cover the offers tested. Certificate signatures and trust remain separate.
 To inspect the [published OCI chart](#install-from-ghcr-using-oci), run
 
 ```sh
-helm show values oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.4.0
+helm show values oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.4.1
 ```
 
 For the [repository chart](../charts/kubepqc/values.yaml) described below,
