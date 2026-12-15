@@ -18,7 +18,7 @@ import (
 	"github.com/jasperjumelet/kubepqc/internal/history"
 )
 
-//go:embed ui kubepqc.png
+//go:embed ui
 var assets embed.FS
 
 type snapshot struct {
@@ -139,7 +139,7 @@ func (d *dashboard) handler() http.Handler {
 	mux := http.NewServeMux()
 	ui, _ := fs.Sub(assets, "ui")
 	mux.Handle("GET /", http.FileServerFS(ui))
-	mux.HandleFunc("GET /kubepqc.png", func(w http.ResponseWriter, r *http.Request) { http.ServeFileFS(w, r, assets, "kubepqc.png") })
+	mux.Handle("GET /kubepqc.png", http.RedirectHandler("/mark.svg", http.StatusMovedPermanently))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprintln(w, "ok") })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		if d.latest.Load() == nil || (d.store != nil && d.store.Ping(r.Context()) != nil) {

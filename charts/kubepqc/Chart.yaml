@@ -6,7 +6,7 @@ version: 0.4.0
 appVersion: "0.4.0"
 keywords: [tls, post-quantum, kubernetes, security, crypto]
 home: https://github.com/jasperjumelet/kubepqc
-icon: https://www.kubepqc.com/kubelattice.png
+icon: https://docs.kubepqc.com/assets/mark.svg
 sources:
   - https://github.com/jasperjumelet/kubepqc
 annotations:
