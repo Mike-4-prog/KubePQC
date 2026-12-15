@@ -1,5 +1,4 @@
-# <img src="docs/assets/mark.svg" width="33" height="36" alt="" align="middle"> KubePQC
-
+# <img src="docs/assets/mark.svg" width="45" height="45" alt="KubePQC logo" align="absmiddle"> KubePQC
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/kubepqc)](https://artifacthub.io/packages/search?repo=kubepqc)
 
 KubePQC checks which Kubernetes Services and Ingress hosts support
