@@ -29,7 +29,7 @@ def sync(version, web):
         path = ROOT / name
         prefix = re.escape(OCI) + r" --version "
         data = replace(path.read_text(), prefix + r"[^\s`]+", f"{OCI} --version {version}",
-                       expected=3 if name == "docs/operator-guide.md" else 1)
+                       expected=2 if name == "docs/operator-guide.md" else 1)
         install = f"helm install kubepqc {OCI} --version {version}"
         data = replace(data, re.escape(install) + r"(?: --set rbac\.clusterWide=true)?",
                        install + scope)

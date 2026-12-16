@@ -1,5 +1,5 @@
+# <img src="docs/assets/mark.svg" width="45" height="45" alt="KubePQC logo" align="absmiddle"> KubePQC
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/kubepqc)](https://artifacthub.io/packages/search?repo=kubepqc)
-# KubePQC
 
 KubePQC checks which Kubernetes Services and Ingress hosts support
 **hybrid post-quantum key exchange** in TLS. The dashboard shows which
@@ -28,7 +28,7 @@ fresh installs. No policies are created. To scan only the release
 namespace, add `--set rbac.clusterWide=false` to the install command.
 
 ```sh
-helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.4.0 --wait
+helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.4.1 --wait
 kubectl port-forward service/kubepqc-dashboard 8080:8080
 ```
 

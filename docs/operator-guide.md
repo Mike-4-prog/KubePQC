@@ -4,7 +4,7 @@ KubePQC runs inside Kubernetes. It checks which TLS endpoints accept hybrid
 key exchange and which still let classical clients connect.
 
 - [Install with Helm](#install-with-helm)
-- [Read a scan](#read-a-scan)
+- [Dashboard guide](#read-a-scan)
 - [Compare TLS findings](#compare-tls-findings)
 - [Disable classical fallback](#remediate-and-enforce-hybrid-tls)
 - [Helm values](#helm-values)
@@ -30,7 +30,7 @@ cluster-wide. Helm creates no policies.
 ### Install from GHCR using OCI
 
 ```sh
-helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.4.0 --wait
+helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.4.1 --wait
 kubectl port-forward service/kubepqc-dashboard 8080:8080
 ```
 
@@ -50,7 +50,7 @@ There is no login, so keep access private. Open **Scan details** to confirm
 the scan scope, then search for a Service and check **TLS inspection**.
 In the `default` namespace, try `kubernetes.default.svc`.
 
-[Explore the dashboard](#development-dashboard-preview) or
+[Explore the dashboard](#read-a-scan) or
 [check for classical fallback](#remediate-and-enforce-hybrid-tls).
 Ctrl+C stops forwarding and leaves the scanner running.
 
@@ -75,40 +75,56 @@ to pull the published chart. The cluster needs access to the scanner image.
 
 ## Read a scan
 
-For the first scan, see the [dashboard tour](#development-dashboard-preview).
+### Check scan coverage
+
+On **Cluster overview**, open **Scan details**. Check the scan time and
+**Discovery scope**. If a namespace is missing, look for **Coverage gaps**
+before drawing conclusions about its workloads.
+
+Close the panel and read **Hybrid KEX readiness** alongside the number of
+paths assessed. For example, a score of 100 with 3 of 5 paths assessed
+leaves two paths unresolved. **Unassessed** paths do not contribute to
+the score.
 
 ### Find an endpoint
 
-On **Cluster overview**, search for your Service or Ingress hostname.
-Select the resource to check its target and port. **TLS inspection** shows
-the handshake results. **Certificate trust** covers the certificate path.
-To find endpoints that support hybrid exchange and still allow fallback,
-select **Hybrid-Ready** under **TLS posture**.
+1. Select **TLS endpoints** in the sidebar. In **Search resources and evidence**,
+   enter a Service name or Ingress hostname.
+2. Select a row and check **Target** for the host and port. The same Service
+   can expose several listeners.
+3. Scroll to **TLS inspection**. Compare the inspection handshake with the
+   separate probes that test which clients can connect.
 
-For the exact results, open the [JSON report](http://127.0.0.1:8080/api/report)
-and find the same target under `findings`. Here is an example for one Service.
+### Interpret TLS inspection
 
-```json
-{
-  "hybridKexSupported": true,
-  "classicalKexFallback": true,
-  "tls12Fallback": false
-}
-```
+Suppose you filter **TLS posture** by **Hybrid-Ready** and open a finding
+with these results.
 
-Here, a hybrid-only offer succeeded. A classical TLS 1.3 client also
-connected, even though the TLS 1.2 test failed. The next step is to
-[restrict the allowed groups](#remediate-and-enforce-hybrid-tls).
+| Dashboard field | Example | What it tells you |
+| --- | --- | --- |
+| Negotiated group | `X25519MLKEM768` | The scanner used hybrid key exchange on its inspection connection. |
+| Hybrid accepted | Yes | A separate hybrid-only offer succeeded. Ordinary clients may negotiate a different group. |
+| Classical TLS 1.3 fallback | Yes | A client offering only classical groups also connected. |
+| TLS 1.2 fallback | No | The listener rejected the TLS 1.2 offer. |
+| Hybrid required in sample | No | The classical TLS 1.3 connection shows that fallback remains available. |
 
-| Report field | What a true value means |
-| --- | --- |
-| `hybridKexSupported` | The endpoint accepted a separate hybrid-only offer. Ordinary traffic may use a different group. |
-| `classicalKexFallback` | A TLS 1.3 client offering only classical groups connected. |
-| `tls12Fallback` | A TLS 1.2 client connected. |
+If your goal is hybrid-only TLS, [check client compatibility and restrict the listener](#remediate-and-enforce-hybrid-tls).
+After the next scan, reopen the same target. Look for **Yes** on
+**Hybrid accepted** and **Hybrid required in sample**, with **No** on both
+fallback rows. This describes the tested connections only.
 
-A missing field is inconclusive. Confirm explicit rejection before relying on
-**Hybrid required**.
-[Compare three sample results](#compare-tls-findings) to see the difference.
+If a result is **Unknown**, check **Inspection error** and **Scanner notes**
+when present. A timeout cannot establish that the listener rejected a client.
+
+### Check certificate trust and follow-up
+
+Under **Certificate trust**, read **X.509 path** for the scanner's trust
+result. A hybrid connection can still have an untrusted certificate.
+Review **Follow-up** for this endpoint, then open **Needs action** in the
+sidebar to find other resources with outstanding work.
+
+[Compare three sample results](#compare-tls-findings) or
+[watch the dashboard tour](#development-dashboard-preview).
 
 ## Compare TLS findings
 
@@ -134,7 +150,7 @@ on **legacy** and **transition**. All three should now accept the hybrid
 offer and reject both fallback offers. Their certificate keys, signatures
 and trust can still differ.
 
-In your [report](#read-a-scan), compare the same host and port before and
+In the [dashboard](#read-a-scan), compare the same host and port before and
 after the rollout. A timeout leaves the result unresolved.
 
 ## Remediate and enforce hybrid TLS
@@ -260,7 +276,7 @@ cover the offers tested. Certificate signatures and trust remain separate.
 To inspect the [published OCI chart](#install-from-ghcr-using-oci), run
 
 ```sh
-helm show values oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.4.0
+helm show values oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.4.1
 ```
 
 For the [repository chart](../charts/kubepqc/values.yaml) described below,
@@ -350,7 +366,7 @@ The dashboard also serves `/api/report`, `/api/history`, `/api/history/{id}`,
 access. Anyone with dashboard access can read the entire scan.
 
 - **Artifact Hub tracking warning?** Check that GHCR serves the chart with
-  `helm show chart oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.4.0`.
+  `helm show chart oci://ghcr.io/jasperjumelet/charts/kubepqc`.
   If it returns the chart details, you can [install directly from GHCR](#install-from-ghcr-using-oci).
 - **Still starting?** Readiness requires a completed scan.
   Check image pulls, scheduling and access to the selected namespace.
@@ -370,23 +386,18 @@ Keep the original release name, namespace and values on upgrade. If you
 installed as `scan`, use `scan` in place of `kubepqc`. Review changes to
 permissions before upgrading.
 
-**Upgrading from 0.3.0?** Check the [policy CRD](namespace-enforcement.md#2-audit-live-paths)
-before enabling audit reporting. Helm skips CRD installation during upgrades.
-The new chart defaults to all namespaces.
-Set `rbac.clusterWide=false` to keep scanning only the release namespace.
-If reusing old values, set `rbac.clusterWide=true` and clear any explicit
-`scanner.namespace` to scan all namespaces. Review any
-policy status writes and Secret access before expanding it. A scope change
-starts a separate history. For a release named `my-kubepqc`, update
-port-forwards and proxies from `my-kubepqc-dashboard` to `kubepqc-dashboard`.
-Use a distinct `fullnameOverride` if another release already owns that name.
-Check database naming before changing overrides.
+Before upgrading, check the following settings.
 
-**Upgrading from 0.2.0 with bundled PostgreSQL?** Back up the database.
-If you used the old default names, add `nameOverride: kubepqc` to your
-values to keep the existing dashboard, StatefulSet and data claim. Keep
-any existing name overrides unchanged. A renamed StatefulSet would create
-a new empty volume. See [storage and recovery](storage.md#operation).
+- **Scan scope.** Review `rbac.clusterWide` and `scanner.namespace`. Check
+  Secret access and policy status writes before expanding discovery.
+  Changing scope starts a separate history.
+- **Audit policies.** Check that the [policy CRD](namespace-enforcement.md#2-audit-live-paths)
+  is installed before enabling status reporting.
+- **Dashboard access.** Check that port-forwards and proxies point to the
+  rendered Service name. Preserve any custom name overrides.
+- **Bundled PostgreSQL.** Back up the database and compare the rendered
+  StatefulSet name with the running one. A renamed StatefulSet can create
+  an empty volume. See [storage and recovery](storage.md#operation).
 
 For an install made with the defaults in this checkout, upgrade from the
 repository root with `helm upgrade kubepqc ./charts/kubepqc`. Include your

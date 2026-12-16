@@ -22,7 +22,7 @@ PAGES = {
     "overview": ("Overview", "home", "", ""),
     "get-started": ("Get started", "play", "get-started.md", ""),
     "installation": ("Install with Helm", "download", GUIDE, "Install with Helm"),
-    "dashboard": ("Read your first scan", "dashboard", GUIDE, "Read a scan"),
+    "dashboard": ("Dashboard guide", "dashboard", GUIDE, "Read a scan"),
     "tutorial": ("Compare TLS findings", "terminal", GUIDE, "Compare TLS findings"),
     "remediation": ("Disable TLS fallback", "shield", GUIDE, "Remediate and enforce hybrid TLS"),
     "helm-values": ("Helm values", "sliders", GUIDE, "Helm values"),
