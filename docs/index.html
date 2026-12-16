@@ -98,7 +98,7 @@
 <p>Install KubePQC with Helm, open the dashboard and read your first scan. This takes about five minutes.</p>
 <p>For alternative installation methods and details about namespaces and RBAC, see <a href="#installation">Install with Helm</a>.</p>
 <h2 id="get-started-before-you-begin">Before you begin</h2>
-<p>You need a running Kubernetes cluster, <a href="https://kubernetes.io/docs/tasks/tools/#kubectl">kubectl</a> and <a href="https://helm.sh/docs/intro/install/">Helm 3.8 or later</a>. KubePQC reads Services and Ingresses in all namespaces, so your account must be able to create a read-only ClusterRole. See <a href="#platforms">Tool setup</a> to check your tools.</p>
+<p>You need a running Kubernetes cluster, <a href="https://kubernetes.io/docs/tasks/tools/#kubectl">kubectl</a> and <a href="https://helm.sh/docs/intro/install/">Helm 3.8 or later</a>. By default, KubePQC reads Services and Ingresses across all namespaces. For a fresh install, Helm needs permission to create a read-only ClusterRole and a ClusterRoleBinding and to register the <a href="#policies-2-audit-live-paths">PQCTransportPolicy CRD</a>. See <a href="#platforms">Tool setup</a> to check your tools.</p>
 <ol>
 <li><p>Optional: create a local cluster. For testing, use <a href="https://kind.sigs.k8s.io/">kind</a>. kind runs each cluster as a Docker container, so start Docker first.</p>
 <div class="commands"><pre data-lang="sh"><code class="language-sh">kind<span class="w"> </span>create<span class="w"> </span>cluster<span class="w"> </span>--name<span class="w"> </span>kubepqc</code></pre></div>
@@ -110,7 +110,7 @@
 <h2 id="get-started-install">Install</h2>
 <ol>
 <li><p>Install the published chart. The <code>--wait</code> flag holds the command until the dashboard Pod is ready.</p>
-<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>install<span class="w"> </span>kubepqc<span class="w"> </span>oci://ghcr.io/jasperjumelet/charts/kubepqc<span class="w"> </span>--version<span class="w"> </span><span class="m">0</span>.4.0<span class="w"> </span>--wait</code></pre></div>
+<div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>install<span class="w"> </span>kubepqc<span class="w"> </span>oci://ghcr.io/jasperjumelet/charts/kubepqc<span class="w"> </span>--version<span class="w"> </span><span class="m">0</span>.4.1<span class="w"> </span>--wait</code></pre></div>
 <p>Helm installs into the namespace your kubectl context uses, which is <code>default</code> on a new kind cluster. To use another existing namespace, add <code>-n &lt;namespace&gt;</code> to this command and to the commands that follow.</p>
 </li>
 <li><p>Check that the dashboard Pod is running.</p>
@@ -131,7 +131,6 @@ kubepqc-dashboard-57f65f95bd-4mbpc   1/1     Running   0          3m31s</code></
 <blockquote>
 <p><strong>Tip:</strong> If port 8080 is already in use, kubectl reports <code>unable to listen on port 8080</code>. Change the first number, for example <code>8081:8080</code>, and visit port 8081 instead.</p>
 </blockquote>
-<p>Press Ctrl+C to stop forwarding. The scanner keeps running.</p>
 <h2 id="get-started-what-your-first-scan-looks-like">What your first scan looks like</h2>
 <p>The first scan finishes about two minutes after the Pod starts. A new cluster has very little TLS to assess, so the results look sparse. On a new kind cluster, the dashboard shows three Services and no Ingresses.</p>
 <p><a aria-label="Enlarge Cluster overview on a new cluster, with a readiness score of 0 out of 100" class="zoom" href="assets/get-started/first-scan-overview.png"><img alt="Cluster overview on a new cluster, with a readiness score of 0 out of 100" height="1257" loading="lazy" src="assets/get-started/first-scan-overview.png" width="1800"/><span><svg aria-hidden="true" class="icon expand" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewbox="0 0 24 24"><path d="M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6"></path></svg></span></a></p>
@@ -161,6 +160,7 @@ kubepqc-dashboard-57f65f95bd-4mbpc   1/1     Running   0          3m31s</code></
 <li><a href="#troubleshooting">Troubleshoot or uninstall</a> covers common problems.</li>
 </ul>
 <h2 id="get-started-clean-up">Clean up</h2>
+<p>Press Ctrl+C in the port-forward terminal to stop forwarding. The scanner keeps running until you uninstall it.</p>
 <ol>
 <li><p>Remove KubePQC from the cluster.</p>
 <div class="commands"><pre data-lang="sh"><code class="language-sh">helm<span class="w"> </span>uninstall<span class="w"> </span>kubepqc</code></pre></div>
@@ -203,7 +203,7 @@ In the <code>default</code> namespace, try <code>kubernetes.default.svc</code>.<
 <a href="#remediation">check for classical fallback</a>.
 Ctrl+C stops forwarding and leaves the scanner running.</p>
 
-<nav class="pager" aria-label="Previous and next"><a href="#overview"><svg class="icon back" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Overview</a><a href="#dashboard">Dashboard guide <svg class="icon arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></nav>
+<nav class="pager" aria-label="Previous and next"><a href="#get-started"><svg class="icon back" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Get started</a><a href="#dashboard">Dashboard guide <svg class="icon arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></nav>
 </div><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#installation-install-from-ghcr-using-oci">Install from GHCR using OCI</a><a href="#installation-install-from-this-repository">Install from this repository</a><a href="#installation-open-the-dashboard">Open the dashboard</a></nav></article>
 <article class="guide" id="dashboard" data-title="Dashboard guide">
 <div class="reading">

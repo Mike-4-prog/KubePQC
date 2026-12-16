@@ -6,7 +6,7 @@ For alternative installation methods and details about namespaces and RBAC, see 
 
 ## Before you begin
 
-You need a running Kubernetes cluster, [kubectl](https://kubernetes.io/docs/tasks/tools/#kubectl) and [Helm 3.8 or later](https://helm.sh/docs/intro/install/). KubePQC reads Services and Ingresses in all namespaces, so your account must be able to create a read-only ClusterRole. See [Tool setup](operator-guide.md#tool-setup) to check your tools.
+You need a running Kubernetes cluster, [kubectl](https://kubernetes.io/docs/tasks/tools/#kubectl) and [Helm 3.8 or later](https://helm.sh/docs/intro/install/). By default, KubePQC reads Services and Ingresses across all namespaces. For a fresh install, Helm needs permission to create a read-only ClusterRole and a ClusterRoleBinding and to register the [PQCTransportPolicy CRD](namespace-enforcement.md#2-audit-live-paths). See [Tool setup](operator-guide.md#tool-setup) to check your tools.
 
 1. Optional: create a local cluster. For testing, use [kind](https://kind.sigs.k8s.io/). kind runs each cluster as a Docker container, so start Docker first.
 
@@ -25,7 +25,7 @@ You need a running Kubernetes cluster, [kubectl](https://kubernetes.io/docs/task
 1. Install the published chart. The `--wait` flag holds the command until the dashboard Pod is ready.
 
    ```sh
-   helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.4.0 --wait
+   helm install kubepqc oci://ghcr.io/jasperjumelet/charts/kubepqc --version 0.4.1 --wait
    ```
 
    Helm installs into the namespace your kubectl context uses, which is `default` on a new kind cluster. To use another existing namespace, add `-n <namespace>` to this command and to the commands that follow.
@@ -54,8 +54,6 @@ You need a running Kubernetes cluster, [kubectl](https://kubernetes.io/docs/task
 2. Visit [http://127.0.0.1:8080/](http://127.0.0.1:8080/). The dashboard has no login, so keep access private.
 
 > **Tip:** If port 8080 is already in use, kubectl reports `unable to listen on port 8080`. Change the first number, for example `8081:8080`, and visit port 8081 instead.
-
-Press Ctrl+C to stop forwarding. The scanner keeps running.
 
 ## What your first scan looks like
 
@@ -98,6 +96,8 @@ curl.exe http://127.0.0.1:8080/api/report
 - [Troubleshoot or uninstall](operator-guide.md#operate-and-troubleshoot) covers common problems.
 
 ## Clean up
+
+Press Ctrl+C in the port-forward terminal to stop forwarding. The scanner keeps running until you uninstall it.
 
 1. Remove KubePQC from the cluster.
 
